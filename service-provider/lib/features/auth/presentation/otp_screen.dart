@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import '../../../core/constants/colors.dart';
 import '../../../core/constants/api_endpoints.dart';
+import '../../../core/config/app_config.dart';
 import '../../../core/network/api_client.dart';
+import '../../../core/services/firebase_service.dart';
+import '../../../core/widgets/app_logo.dart';
 import '../../dashboard/presentation/dashboard_screen.dart';
 import '../../verification/presentation/pending_screen.dart';
 import 'register_screen.dart';
@@ -52,6 +55,7 @@ class _OtpScreenState extends State<OtpScreen> {
     final data = response.data;
     if (data != null && data['success'] == true) {
       if (data['data']['needs_registration'] == true) {
+        AppFirebaseService.logEvent('otp_verified', parameters: {'needs_registration': 1});
         Navigator.pushReplacement(
           context,
           MaterialPageRoute(builder: (_) => RegisterScreen(initialPhone: widget.phone)),
@@ -60,6 +64,11 @@ class _OtpScreenState extends State<OtpScreen> {
         final token = data['data']['auth_token'];
         final status = data['data']['status'];
         await ApiClient.saveToken(token);
+        AppFirebaseService.logEvent('otp_verified', parameters: {
+          'needs_registration': 0,
+          'status': (status ?? 'pending_verification').toString(),
+        });
+        AppFirebaseService.triggerInAppEvent('user_logged_in');
 
         if (!mounted) return;
         if (status == 'verified') {
@@ -78,6 +87,7 @@ class _OtpScreenState extends State<OtpScreen> {
       }
     } else {
       final msg = data?['message'] ?? 'OTP अमान्य है';
+      AppFirebaseService.logEvent('otp_failed', parameters: {'reason': msg.toString()});
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(msg.toString())),
       );
@@ -101,8 +111,9 @@ class _OtpScreenState extends State<OtpScreen> {
         height: double.infinity,
         decoration: const BoxDecoration(
           image: DecorationImage(
-            image: AssetImage('assets/images/register_bg.jpg'),
-            fit: BoxFit.cover,
+            image: AssetImage('assets/images/register_bg.webp'),
+            fit: BoxFit.fill,
+            alignment: Alignment.topCenter,
           ),
         ),
         child: SafeArea(
@@ -113,22 +124,15 @@ class _OtpScreenState extends State<OtpScreen> {
                 constraints: const BoxConstraints(maxWidth: 460),
                 child: Column(
                   children: [
-                    Container(
-                      width: 70,
-                      height: 70,
-                      decoration: const BoxDecoration(
-                        shape: BoxShape.circle,
-                        gradient: AppColors.brandGradient,
-                        boxShadow: [
-                          BoxShadow(color: Color(0x40FF7A00), blurRadius: 20, offset: Offset(0, 8)),
-                        ],
-                      ),
-                      child: const Icon(Icons.handshake_rounded, color: Colors.white, size: 36),
+                    const SizedBox(
+                      width: 72,
+                      height: 72,
+                      child: AppLogo(fit: BoxFit.contain),
                     ),
                     const SizedBox(height: 12),
-                    const Text(
-                      'Cooperative Clap',
-                      style: TextStyle(
+                    Text(
+                      AppConfig.appName,
+                      style: const TextStyle(
                         fontSize: 24,
                         fontWeight: FontWeight.w900,
                         color: AppColors.textHeading,
@@ -241,6 +245,7 @@ class _OtpScreenState extends State<OtpScreen> {
                             ),
                             TextButton(
                               onPressed: () {
+                                AppFirebaseService.logEvent('otp_resent');
                                 ScaffoldMessenger.of(context).showSnackBar(
                                   const SnackBar(content: Text('नया OTP भेजा गया (Test OTP: 123456)')),
                                 );

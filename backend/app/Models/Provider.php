@@ -2,6 +2,7 @@
 /**
  * Provider Data Model
  * Repository Pattern with MySQLi Prepared Statements
+ * Fully Normalized Schema: Master Entity (providers) & Relation Entity (provider_documents)
  * Prevents SQL Injection & Follows SOP Standards
  */
 
@@ -16,54 +17,106 @@ class Provider {
         $this->db = Database::getConnection();
     }
 
+    /**
+     * Attach related KYC documents from provider_documents table
+     * Automatically synthesizes primary id_type & id_number for API backward compatibility
+     */
+    private function attachDocuments(array $row): array {
+        $providerId = (int)$row['id'];
+        $stmt = $this->db->prepare("SELECT id, document_type, document_number, file_path, verification_status, rejection_reason, created_at, updated_at FROM provider_documents WHERE provider_id = ? ORDER BY id ASC");
+        if ($stmt) {
+            $stmt->bind_param("i", $providerId);
+            $stmt->execute();
+            $result = $stmt->get_result();
+            $docs = $result ? $result->fetch_all(MYSQLI_ASSOC) : [];
+            $stmt->close();
+            $row['documents'] = $docs;
+
+            if (!empty($docs)) {
+                $primary = $docs[0];
+                $row['id_type'] = $primary['document_type'] ?? '';
+                $row['id_number'] = $primary['document_number'] ?? '';
+                $row['id_document'] = $primary['file_path'] ?? '';
+            } else {
+                $row['id_type'] = $row['id_type'] ?? '';
+                $row['id_number'] = $row['id_number'] ?? '';
+                $row['id_document'] = $row['id_document'] ?? '';
+            }
+        } else {
+            $row['documents'] = [];
+        }
+        return $row;
+    }
+
+    private function getBaseQuery(): string {
+        return "SELECT 
+            p.*,
+            COALESCE(d.district_name, '') AS district_name,
+            COALESCE(t.tehseel_name, '') AS tehseel_name,
+            COALESCE(b.block_name, '') AS block_name,
+            COALESCE(s.col4, '') AS pacs_name
+        FROM providers p
+        LEFT JOIN master_district d ON p.district_id = d.sno
+        LEFT JOIN master_tehseel t ON p.tehseel_id = t.sno
+        LEFT JOIN master_block b ON p.block_id = b.sno
+        LEFT JOIN test2 s ON p.pacs_id = s.sno";
+    }
+
     public function findByPhone(string $phone): ?array {
-        $stmt = $this->db->prepare("SELECT * FROM providers WHERE phone = ? LIMIT 1");
+        $base = $this->getBaseQuery();
+        $stmt = $this->db->prepare("{$base} WHERE p.phone = ? LIMIT 1");
         $stmt->bind_param("s", $phone);
         $stmt->execute();
         $result = $stmt->get_result();
         $row = $result->fetch_assoc();
         $stmt->close();
-        return $row ?: null;
+        return $row ? $this->attachDocuments($row) : null;
     }
 
     public function findByEmail(string $email): ?array {
-        $stmt = $this->db->prepare("SELECT * FROM providers WHERE email = ? LIMIT 1");
+        $base = $this->getBaseQuery();
+        $stmt = $this->db->prepare("{$base} WHERE p.email = ? LIMIT 1");
         $stmt->bind_param("s", $email);
         $stmt->execute();
         $result = $stmt->get_result();
         $row = $result->fetch_assoc();
         $stmt->close();
-        return $row ?: null;
+        return $row ? $this->attachDocuments($row) : null;
     }
 
     public function findById(int $id): ?array {
-        $stmt = $this->db->prepare("SELECT * FROM providers WHERE id = ? LIMIT 1");
+        $base = $this->getBaseQuery();
+        $stmt = $this->db->prepare("{$base} WHERE p.id = ? LIMIT 1");
         $stmt->bind_param("i", $id);
         $stmt->execute();
         $result = $stmt->get_result();
         $row = $result->fetch_assoc();
         $stmt->close();
-        return $row ?: null;
+        return $row ? $this->attachDocuments($row) : null;
     }
 
     public function findByToken(string $token): ?array {
-        $stmt = $this->db->prepare("SELECT * FROM providers WHERE auth_token = ? LIMIT 1");
+        $base = $this->getBaseQuery();
+        $stmt = $this->db->prepare("{$base} WHERE p.auth_token = ? LIMIT 1");
         $stmt->bind_param("s", $token);
         $stmt->execute();
         $result = $stmt->get_result();
         $row = $result->fetch_assoc();
         $stmt->close();
-        return $row ?: null;
+        return $row ? $this->attachDocuments($row) : null;
     }
 
+    /**
+     * Create new master provider record (Normalized: foreign keys only, no duplicate location names)
+     */
     public function create(array $data): int {
         $sql = "INSERT INTO providers (
             name, phone, email, password, category, experience_years, 
-            city, id_type, id_number, id_document, id_documents_json, profile_photo, verification_status, 
-            auth_token, token_expires_at,
-            district_id, district_name, tehseel_id, tehseel_name, block_id, block_name, pacs_id, pacs_name,
+            city, profile_photo, verification_status, 
+            auth_token, fcm_token, token_expires_at,
+            district_id, tehseel_id, block_id, pacs_id,
             bank_name, account_holder_name, account_number, ifsc_code, bank_branch
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
 
         $stmt = $this->db->prepare($sql);
         
@@ -74,22 +127,15 @@ class Provider {
         $category         = $data['category'];
         $expYears         = (int)($data['experience_years'] ?? 0);
         $city             = $data['city'];
-        $idType           = $data['id_type'] ?? null;
-        $idNumber         = $data['id_number'] ?? null;
-        $idDocument       = $data['id_document'] ?? null;
-        $idDocumentsJson  = $data['id_documents_json'] ?? null;
         $profilePhoto     = $data['profile_photo'] ?? null;
         $status           = $data['verification_status'] ?? 'pending_verification';
         $authToken        = $data['auth_token'];
+        $fcmToken         = $data['fcm_token'] ?? null;
         $expiresAt        = $data['token_expires_at'] ?? null;
         $districtId       = isset($data['district_id']) && $data['district_id'] !== '' ? (int)$data['district_id'] : null;
-        $districtName     = $data['district_name'] ?? null;
         $tehseelId        = isset($data['tehseel_id']) && $data['tehseel_id'] !== '' ? (int)$data['tehseel_id'] : null;
-        $tehseelName      = $data['tehseel_name'] ?? null;
         $blockId          = isset($data['block_id']) && $data['block_id'] !== '' ? (int)$data['block_id'] : null;
-        $blockName        = $data['block_name'] ?? null;
         $pacsId           = isset($data['pacs_id']) && $data['pacs_id'] !== '' ? (int)$data['pacs_id'] : null;
-        $pacsName         = $data['pacs_name'] ?? null;
         $bankName         = $data['bank_name'] ?? null;
         $accHolderName    = $data['account_holder_name'] ?? null;
         $accNumber        = $data['account_number'] ?? null;
@@ -97,11 +143,11 @@ class Provider {
         $bankBranch       = $data['bank_branch'] ?? null;
 
         $stmt->bind_param(
-            "sssssisssssssssisisisissssss",
+            "sssssissssssiiiisssss",
             $name, $phone, $email, $password, $category, $expYears,
-            $city, $idType, $idNumber, $idDocument, $idDocumentsJson, $profilePhoto, $status,
-            $authToken, $expiresAt,
-            $districtId, $districtName, $tehseelId, $tehseelName, $blockId, $blockName, $pacsId, $pacsName,
+            $city, $profilePhoto, $status,
+            $authToken, $fcmToken, $expiresAt,
+            $districtId, $tehseelId, $blockId, $pacsId,
             $bankName, $accHolderName, $accNumber, $ifscCode, $bankBranch
         );
 
@@ -110,6 +156,14 @@ class Provider {
         $stmt->close();
 
         return $newId;
+    }
+
+    public function updateFcmToken(int $id, string $fcmToken): bool {
+        $stmt = $this->db->prepare("UPDATE providers SET fcm_token = ? WHERE id = ?");
+        $stmt->bind_param("si", $fcmToken, $id);
+        $success = $stmt->execute();
+        $stmt->close();
+        return $success;
     }
 
     public function updateToken(int $id, string $token, ?string $expiresAt = null): bool {
@@ -128,17 +182,26 @@ class Provider {
         return $success;
     }
 
+    public function updateProfilePhoto(int $id, string $photoPath): bool {
+        $stmt = $this->db->prepare("UPDATE providers SET profile_photo = ? WHERE id = ?");
+        $stmt->bind_param("si", $photoPath, $id);
+        $success = $stmt->execute();
+        $stmt->close();
+        return $success;
+    }
+
     public function getAll(?string $status = null): array {
-        $fields = "id, name, phone, email, category, city, profile_photo, district_name, tehseel_name, block_name, pacs_name, bank_name, account_holder_name, account_number, ifsc_code, bank_branch, verification_status, rejection_reason, created_at";
-        if ($status && in_array($status, ['pending_verification', 'under_review', 'verified', 'rejected'])) {
-            $stmt = $this->db->prepare("SELECT {$fields} FROM providers WHERE verification_status = ? ORDER BY id DESC");
+        $base = $this->getBaseQuery();
+        $validStatuses = ['pending_verification', 'under_review', 'verified', 'rejected'];
+        if ($status && in_array($status, $validStatuses, true)) {
+            $stmt = $this->db->prepare("{$base} WHERE p.verification_status = ? ORDER BY p.id DESC");
             $stmt->bind_param("s", $status);
             $stmt->execute();
             $result = $stmt->get_result();
             $rows = $result->fetch_all(MYSQLI_ASSOC);
             $stmt->close();
         } else {
-            $result = $this->db->query("SELECT {$fields} FROM providers ORDER BY id DESC");
+            $result = $this->db->query("{$base} ORDER BY p.id DESC");
             $rows = $result ? $result->fetch_all(MYSQLI_ASSOC) : [];
         }
 
@@ -154,6 +217,10 @@ class Provider {
             }
             foreach ($rows as &$r) {
                 $r['documents'] = $docsByProvider[$r['id']] ?? [];
+                if (!empty($r['documents'])) {
+                    $r['id_type'] = $r['documents'][0]['document_type'] ?? '';
+                    $r['id_number'] = $r['documents'][0]['document_number'] ?? '';
+                }
             }
         }
 

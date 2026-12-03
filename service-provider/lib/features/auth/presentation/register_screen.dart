@@ -1,12 +1,27 @@
 import 'dart:convert';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../../core/constants/colors.dart';
 import '../../../core/constants/api_endpoints.dart';
+import '../../../core/config/app_config.dart';
 import '../../../core/network/api_client.dart';
+import '../../../core/services/firebase_service.dart';
+import '../../../core/services/notification_service.dart';
+import '../../../core/widgets/app_logo.dart';
 import '../../verification/presentation/pending_screen.dart';
 import 'location_picker_screen.dart';
+
+class UpperCaseTextFormatter extends TextInputFormatter {
+  @override
+  TextEditingValue formatEditUpdate(TextEditingValue oldValue, TextEditingValue newValue) {
+    return TextEditingValue(
+      text: newValue.text.toUpperCase(),
+      selection: newValue.selection,
+    );
+  }
+}
 
 class ExtraKycDocItem {
   String type;
@@ -45,6 +60,22 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
   bool _obscurePassword = true;
   bool _obscureConfirmPassword = true;
+  bool _isDeclarationAccepted = false;
+
+  // Real-time inline validation error messages
+  String? _nameError;
+  String? _phoneError;
+  String? _emailError;
+  String? _passwordError;
+  String? _confirmPasswordError;
+  String? _cityError;
+  String? _pincodeError;
+  String? _bankNameError;
+  String? _ifscError;
+  String? _accNumberError;
+  String? _confirmAccNumberError;
+  String? _aadhaarError;
+  String? _panError;
 
   List<String> _selectedCategories = [];
   bool _isLoading = false;
@@ -122,6 +153,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
     }
     _loadCategories();
     _loadDistricts();
+    AppConfig.loadDynamicSettings().then((_) {
+      if (mounted) setState(() {});
+    });
   }
 
   @override
@@ -160,15 +194,190 @@ class _RegisterScreenState extends State<RegisterScreen> {
       setState(() {
         _allCategories = raw.map((item) => Map<String, dynamic>.from(item as Map)).toList();
         _isLoadingCategories = false;
-        if (_allCategories.isNotEmpty && _selectedCategories.isEmpty) {
-          _selectedCategories = [_allCategories.first['name'].toString()];
-        }
+        // Default categories list remains empty as requested by user
       });
     } else {
       setState(() => _isLoadingCategories = false);
-      final msg = map?['message'] ?? 'श्रेणियां लोड करने में त्रुटि';
+      final msg = map?['message'] ?? 'Failed to load categories';
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg.toString())));
     }
+  }
+
+  void _validateName(String val) {
+    setState(() {
+      if (val.trim().isEmpty) {
+        _nameError = 'Please enter full name';
+      } else if (val.trim().length < 3) {
+        _nameError = 'Name must be at least 3 characters';
+      } else {
+        _nameError = null;
+      }
+    });
+  }
+
+  void _validatePhone(String val) {
+    final trimmed = val.trim();
+    setState(() {
+      if (trimmed.isEmpty) {
+        _phoneError = 'Please enter mobile number';
+      } else if (trimmed.length < 10) {
+        _phoneError = 'Mobile number must be 10 digits';
+      } else if (!RegExp(r'^[6-9]\d{9}$').hasMatch(trimmed)) {
+        _phoneError = 'Must be 10 digits starting with 6, 7, 8, or 9';
+      } else {
+        _phoneError = null;
+      }
+    });
+  }
+
+  void _validateEmail(String val) {
+    final trimmed = val.trim();
+    setState(() {
+      if (trimmed.isEmpty) {
+        _emailError = 'Please enter email address';
+      } else if (!RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$').hasMatch(trimmed)) {
+        _emailError = 'Enter a valid email (e.g. name@domain.com)';
+      } else {
+        _emailError = null;
+      }
+    });
+  }
+
+  void _validatePassword(String val) {
+    setState(() {
+      if (val.isEmpty) {
+        _passwordError = 'Please enter password';
+      } else if (val.length < 6) {
+        _passwordError = 'Password must be at least 6 characters';
+      } else {
+        _passwordError = null;
+      }
+      if (_confirmPasswordController.text.isNotEmpty) {
+        if (_confirmPasswordController.text != val) {
+          _confirmPasswordError = 'Passwords do not match';
+        } else {
+          _confirmPasswordError = null;
+        }
+      }
+    });
+  }
+
+  void _validateConfirmPassword(String val) {
+    setState(() {
+      if (val.isEmpty) {
+        _confirmPasswordError = 'Please confirm your password';
+      } else if (val != _passwordController.text) {
+        _confirmPasswordError = 'Passwords do not match';
+      } else {
+        _confirmPasswordError = null;
+      }
+    });
+  }
+
+  void _validateCity(String val) {
+    setState(() {
+      if (val.trim().isEmpty) {
+        _cityError = 'Please enter or pick service city/area';
+      } else {
+        _cityError = null;
+      }
+    });
+  }
+
+  void _validatePincode(String val) {
+    final trimmed = val.trim();
+    setState(() {
+      if (trimmed.isNotEmpty && (trimmed.length != 6 || !RegExp(r'^[1-9][0-9]{5}$').hasMatch(trimmed))) {
+        _pincodeError = 'Enter valid 6-digit Pincode';
+      } else {
+        _pincodeError = null;
+      }
+    });
+  }
+
+  void _validateBankName(String val) {
+    final trimmed = val.trim();
+    setState(() {
+      if (trimmed.isEmpty) {
+        _bankNameError = 'Please enter bank name';
+      } else if (trimmed.length < 3) {
+        _bankNameError = 'Bank name must be at least 3 letters';
+      } else {
+        _bankNameError = null;
+      }
+    });
+  }
+
+  void _validateIfsc(String val) {
+    final trimmed = val.trim().toUpperCase();
+    setState(() {
+      if (trimmed.isEmpty) {
+        _ifscError = 'Please enter IFSC code';
+      } else if (trimmed.length != 11 || !RegExp(r'^[A-Z]{4}0[A-Z0-9]{6}$').hasMatch(trimmed)) {
+        _ifscError = 'Invalid IFSC code (e.g. SBIN0001234)';
+      } else {
+        _ifscError = null;
+      }
+    });
+  }
+
+  void _validateAccNumber(String val) {
+    final trimmed = val.trim();
+    setState(() {
+      if (trimmed.isEmpty) {
+        _accNumberError = 'Please enter account number';
+      } else if (trimmed.length < 9 || trimmed.length > 18) {
+        _accNumberError = 'Account number must be 9 to 18 digits';
+      } else {
+        _accNumberError = null;
+      }
+      if (_confirmAccNumberController.text.isNotEmpty) {
+        if (_confirmAccNumberController.text.trim() != trimmed) {
+          _confirmAccNumberError = 'Account numbers do not match';
+        } else {
+          _confirmAccNumberError = null;
+        }
+      }
+    });
+  }
+
+  void _validateConfirmAccNumber(String val) {
+    final trimmed = val.trim();
+    setState(() {
+      if (trimmed.isEmpty) {
+        _confirmAccNumberError = 'Please re-enter account number';
+      } else if (trimmed != _accNumberController.text.trim()) {
+        _confirmAccNumberError = 'Account numbers do not match';
+      } else {
+        _confirmAccNumberError = null;
+      }
+    });
+  }
+
+  void _validateAadhaar(String val) {
+    final trimmed = val.trim();
+    setState(() {
+      if (trimmed.isEmpty) {
+        _aadhaarError = 'Please enter Aadhaar number';
+      } else if (trimmed.length != 12 || !RegExp(r'^\d{12}$').hasMatch(trimmed)) {
+        _aadhaarError = 'Aadhaar must be exactly 12 digits';
+      } else {
+        _aadhaarError = null;
+      }
+    });
+  }
+
+  void _validatePan(String val) {
+    final trimmed = val.trim().toUpperCase();
+    setState(() {
+      if (trimmed.isEmpty) {
+        _panError = 'Please enter PAN card number';
+      } else if (trimmed.length != 10 || !RegExp(r'^[A-Z]{5}[0-9]{4}[A-Z]{1}$').hasMatch(trimmed)) {
+        _panError = 'Invalid PAN format (e.g. ABCDE1234F)';
+      } else {
+        _panError = null;
+      }
+    });
   }
 
   Future<void> _loadDistricts() async {
@@ -396,6 +605,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
     );
 
     if (result != null) {
+      AppFirebaseService.logEvent('location_selected', parameters: {
+        'radius_km': result.radiusKm.round(),
+        'city': (result.city ?? result.district ?? 'custom').toString(),
+      });
       setState(() {
         _selectedLatitude = result.latitude;
         _selectedLongitude = result.longitude;
@@ -527,9 +740,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                               if (_selectedCategories.length > 1) {
                                                 _selectedCategories.remove(catName);
                                               } else {
-                                                ScaffoldMessenger.of(context).showSnackBar(
-                                                  const SnackBar(content: Text('कम से कम 1 श्रेणी चुनना आवश्यक है')),
-                                                );
+                                                _showAlert('कम से कम 1 श्रेणी चुनना आवश्यक है');
                                               }
                                             }
                                           });
@@ -571,6 +782,87 @@ class _RegisterScreenState extends State<RegisterScreen> {
     );
   }
 
+  void _showAlert(String message, {String title = 'आवश्यक सूचना'}) {
+    showDialog(
+      context: context,
+      barrierDismissible: true,
+      builder: (ctx) => Dialog(
+        backgroundColor: Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+        insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 400),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(22, 24, 22, 20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 58,
+                  height: 58,
+                  decoration: const BoxDecoration(
+                    color: Color(0xFFFFF7ED),
+                    shape: BoxShape.circle,
+                    boxShadow: [
+                      BoxShadow(color: Color(0x1AFF7A00), blurRadius: 12, offset: Offset(0, 4)),
+                    ],
+                  ),
+                  child: const Icon(
+                    Icons.warning_amber_rounded,
+                    color: AppColors.brandOrange,
+                    size: 32,
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Text(
+                  title,
+                  style: const TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.textHeading,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  message,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w500,
+                    color: AppColors.textSubheading,
+                    height: 1.45,
+                  ),
+                ),
+                const SizedBox(height: 20),
+                SizedBox(
+                  width: double.infinity,
+                  height: 46,
+                  child: ElevatedButton(
+                    onPressed: () => Navigator.pop(ctx),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.brandOrange,
+                      foregroundColor: Colors.white,
+                      elevation: 0,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    ),
+                    child: const Text(
+                      'ठीक है (OK)',
+                      style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14.5),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _showError(String message) {
+    _showAlert(message);
+  }
+
   Future<void> _register() async {
     final name = _nameController.text.trim();
     final phone = _phoneController.text.trim();
@@ -578,95 +870,137 @@ class _RegisterScreenState extends State<RegisterScreen> {
     final city = _cityController.text.trim();
     final password = _passwordController.text;
     final confirmPassword = _confirmPasswordController.text;
+    final pincode = _addressPincodeController.text.trim();
+    final bankName = _bankNameController.text.trim();
+    final ifscCode = _ifscController.text.trim().toUpperCase();
+    final accNumber = _accNumberController.text.trim();
+    final confirmAccNumber = _confirmAccNumberController.text.trim();
+    final aadhaarNo = _aadhaarNumberController.text.trim();
+    final panNo = _panNumberController.text.trim().toUpperCase();
 
-    if (name.isEmpty || phone.isEmpty || email.isEmpty || city.isEmpty || password.isEmpty || confirmPassword.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('कृपया सभी अनिवार्य व्यक्तिगत फ़ील्ड भरें')),
-      );
+    // Trigger all inline validations at once to highlight all invalid fields
+    _validateName(name);
+    _validatePhone(phone);
+    _validateEmail(email);
+    _validatePassword(password);
+    _validateConfirmPassword(confirmPassword);
+    _validateCity(city);
+    _validatePincode(pincode);
+    _validateBankName(bankName);
+    _validateIfsc(ifscCode);
+    _validateAccNumber(accNumber);
+    _validateConfirmAccNumber(confirmAccNumber);
+    _validateAadhaar(aadhaarNo);
+    _validatePan(panNo);
+
+    if (name.isEmpty || name.length < 3) {
+      _showError('Please enter a valid full name (at least 3 characters)');
       return;
     }
 
-    if (password.length < 6) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('पासवर्ड कम से कम 6 अक्षरों का होना चाहिए')),
-      );
+    if (phone.isEmpty || !RegExp(r'^[6-9]\d{9}$').hasMatch(phone)) {
+      _showError('Please enter a valid 10-digit mobile number (starts with 6, 7, 8, or 9)');
       return;
     }
 
+    if (email.isEmpty || !RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$').hasMatch(email)) {
+      _showError('Please enter a valid email address (e.g. name@domain.com)');
+      return;
+    }
+
+    if (password.isEmpty || password.length < 6) {
+      _showError('Password must be at least 6 characters');
+      return;
+    }
     if (password != confirmPassword) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('पासवर्ड और कन्फर्म पासवर्ड मेल नहीं खाते')),
-      );
+      _showError('Password and Confirm Password do not match');
+      return;
+    }
+
+    if (city.isEmpty) {
+      _showError('Please enter service city/area or pick from map');
+      return;
+    }
+    if (pincode.isNotEmpty && !RegExp(r'^[1-9][0-9]{5}$').hasMatch(pincode)) {
+      _showError('Please enter a valid 6-digit Pincode');
       return;
     }
 
     if (_profilePhotoBase64 == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('कृपया अपनी प्रोफाइल फोटो अपलोड करें (Profile Photo Required)')),
-      );
+      _showError('Please upload your profile photo (Profile Photo Required)');
       return;
     }
 
     if (_selectedCategories.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('कृपया कम से कम एक सेवा श्रेणी चुनें')),
-      );
+      _showError('Please select at least one service category (कौशल / सेवा श्रेणी)');
       return;
     }
 
-    if (_selectedDistrictId == null || _selectedBlockId == null || _selectedPacsId == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('कृपया अपना जिला, ब्लॉक व पैक्स समिति चुनें (PACS Selection Required)')),
-      );
+    if (_selectedDistrictId == null) {
+      _showError('Please select your District (जिला चुनें)');
+      return;
+    }
+    if (_selectedBlockId == null) {
+      _showError('Please select your Block (विकास खण्ड / ब्लॉक चुनें)');
+      return;
+    }
+    if (_selectedPacsId == null) {
+      _showError('Please select your registered PACS committee (पंजीकृत पैक्स समिति)');
       return;
     }
 
-    final bankName = _bankNameController.text.trim();
-    final accNumber = _accNumberController.text.trim();
-    final confirmAccNumber = _confirmAccNumberController.text.trim();
-    final ifscCode = _ifscController.text.trim().toUpperCase();
-
-    if (bankName.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('कृपया बैंक का नाम दर्ज करें (Bank Name Required)')),
-      );
+    if (bankName.isEmpty || bankName.length < 3) {
+      _showError('Please enter a valid bank name');
       return;
     }
 
-    if (accNumber.isEmpty || accNumber.length < 6) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('कृपया मान्य बैंक खाता संख्या दर्ज करें (Valid Account Number Required)')),
-      );
+    if (ifscCode.isEmpty || !RegExp(r'^[A-Z]{4}0[A-Z0-9]{6}$').hasMatch(ifscCode)) {
+      _showError('Please enter a valid 11-character IFSC code (e.g. SBIN0001234)');
       return;
     }
 
+    if (accNumber.isEmpty || accNumber.length < 9 || accNumber.length > 18) {
+      _showError('Bank account number must be between 9 and 18 digits');
+      return;
+    }
     if (accNumber != confirmAccNumber) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('खाता संख्या और कन्फर्म खाता संख्या मेल नहीं खाते हैं')),
-      );
+      _showError('Account Number and Confirm Account Number do not match');
       return;
     }
 
-    if (ifscCode.isEmpty || ifscCode.length < 8) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('कृपया मान्य IFSC कोड दर्ज करें (Valid IFSC Code Required)')),
-      );
+    if (aadhaarNo.isEmpty || !RegExp(r'^\d{12}$').hasMatch(aadhaarNo)) {
+      _showError('Aadhaar number must be exactly 12 digits');
+      return;
+    }
+    if (_aadhaarBase64 == null) {
+      _showError('Please upload Aadhaar card document/photo');
       return;
     }
 
-    final aadhaarNo = _aadhaarNumberController.text.trim();
-    if (aadhaarNo.isEmpty || _aadhaarBase64 == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('कृपया आधार कार्ड संख्या एवं फोटो दोनों अपलोड करें (Aadhaar Card Required)')),
-      );
+    if (panNo.isEmpty || !RegExp(r'^[A-Z]{5}[0-9]{4}[A-Z]{1}$').hasMatch(panNo)) {
+      _showError('Please enter a valid 10-character PAN number (e.g. ABCDE1234F)');
+      return;
+    }
+    if (_panBase64 == null) {
+      _showError('Please upload PAN card document/photo');
       return;
     }
 
-    final panNo = _panNumberController.text.trim();
-    if (panNo.isEmpty || _panBase64 == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('कृपया पैन कार्ड संख्या एवं फोटो दोनों अपलोड करें (PAN Card Required)')),
-      );
+    for (int i = 0; i < _extraDocs.length; i++) {
+      final extra = _extraDocs[i];
+      final num = extra.numberController.text.trim();
+      if (num.isEmpty) {
+        _showError('Please enter document number for extra document #${i + 1}');
+        return;
+      }
+      if (extra.fileBase64 == null) {
+        _showError('Please upload file for extra document #${i + 1}');
+        return;
+      }
+    }
+
+    if (!_isDeclarationAccepted) {
+      _showAlert('Please check the declaration checkbox to confirm your details before submitting.');
       return;
     }
 
@@ -702,6 +1036,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
     final fullCity = fullCityParts.isNotEmpty ? fullCityParts.join(', ') : city;
 
     setState(() => _isLoading = true);
+    if (NotificationService.fcmToken == null || NotificationService.fcmToken!.isEmpty) {
+      await NotificationService.initialize();
+    }
     final response = await ApiClient.dio.post(
       '',
       queryParameters: {'action': ApiEndpoints.register},
@@ -731,6 +1068,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
         'ifsc_code': ifscCode,
         'bank_branch': '',
         'documents': documentsList,
+        'fcm_token': NotificationService.fcmToken ?? '',
       },
     );
 
@@ -739,20 +1077,55 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
     final data = _parseMap(response.data);
     if (data != null && data['success'] == true) {
+      AppFirebaseService.logEvent('registration_completed', parameters: {
+        'category_count': _selectedCategories.length,
+        'district_id': _selectedDistrictId ?? 'none',
+        'pacs_id': _selectedPacsId ?? 'none',
+        'service_radius': _serviceRadius.round(),
+        'docs_count': documentsList.length,
+      });
+      AppFirebaseService.triggerInAppEvent('new_partner_registered');
       final token = data['data']['auth_token'];
-      await ApiClient.saveToken(token);
+      if (token != null) {
+        await ApiClient.saveToken(token.toString());
+        NotificationService.ensureTokenSynced();
+      }
+      final prov = data['data']['provider'];
+      if (prov != null && prov is Map) {
+        final provMap = Map<String, dynamic>.from(prov);
+        if (_profilePhotoBase64 != null && (provMap['profile_photo'] == null || provMap['profile_photo'].toString().isEmpty)) {
+          provMap['profile_photo'] = _profilePhotoBase64;
+        }
+        await ApiClient.saveProvider(provMap);
+      } else if (_profilePhotoBase64 != null) {
+        await ApiClient.saveProvider({
+          'name': name,
+          'phone': phone,
+          'email': email,
+          'category': _selectedCategories.join(', '),
+          'city': fullCity,
+          'profile_photo': _profilePhotoBase64,
+          'verification_status': 'pending_verification',
+        });
+      }
 
+      if (!mounted) return;
+      final cachedProv = await ApiClient.getProvider();
       if (!mounted) return;
       Navigator.pushAndRemoveUntil(
         context,
-        MaterialPageRoute(builder: (_) => PendingScreen(phone: phone)),
+        MaterialPageRoute(
+          builder: (_) => PendingScreen(
+            phone: phone,
+            initialProviderData: cachedProv,
+          ),
+        ),
         (route) => false,
       );
     } else {
       final msg = data?['message'] ?? 'रजिस्ट्रेशन विफल';
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(msg.toString())),
-      );
+      AppFirebaseService.logEvent('registration_failed', parameters: {'reason': msg.toString()});
+      _showAlert(msg.toString(), title: 'रजिस्ट्रेशन सूचना');
     }
   }
 
@@ -765,8 +1138,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
         height: double.infinity,
         decoration: const BoxDecoration(
           image: DecorationImage(
-            image: AssetImage('assets/images/register_bg.jpg'),
-            fit: BoxFit.cover,
+            image: AssetImage('assets/images/register_bg.webp'),
+            fit: BoxFit.fill,
+            alignment: Alignment.topCenter,
           ),
         ),
         child: SafeArea(
@@ -812,25 +1186,73 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
                               _buildSectionHeader(
                                 icon: Icons.person_rounded,
-                                title: 'व्यक्तिगत विवरण (Personal Details)',
-                              //  badgeText: 'अनिवार्य फ़ील्ड',
+                                title: 'Personal Details (व्यक्तिगत विवरण)',
                               ),
                               const SizedBox(height: 16),
                               _buildResponsiveRow(
                                 isWide,
-                                _buildField('पूरा नाम (Full Name) *', _nameController, 'उदा. रमेश कुमार', Icons.person_rounded),
-                                _buildField('मोबाइल नंबर (Phone Number) *', _phoneController, '98XXXXXXXX', Icons.phone_android_rounded, isPhone: true),
+                                _buildField(
+                                  'Full Name (पूरा नाम) *',
+                                  _nameController,
+                                  'e.g. Ramesh Kumar',
+                                  Icons.person_rounded,
+                                  keyboardType: TextInputType.name,
+                                  textCapitalization: TextCapitalization.words,
+                                  errorText: _nameError,
+                                  onChanged: _validateName,
+                                ),
+                                _buildField(
+                                  'Mobile Number (मोबाइल नंबर) *',
+                                  _phoneController,
+                                  '98XXXXXXXX',
+                                  Icons.phone_android_rounded,
+                                  keyboardType: TextInputType.phone,
+                                  inputFormatters: [
+                                    FilteringTextInputFormatter.digitsOnly,
+                                    LengthLimitingTextInputFormatter(10),
+                                  ],
+                                  maxLength: 10,
+                                  errorText: _phoneError,
+                                  onChanged: _validatePhone,
+                                ),
                               ),
                               _buildResponsiveRow(
                                 isWide,
-                                _buildField('ईमेल पता (Email Address) *', _emailController, 'ramesh@gmail.com', Icons.mail_rounded),
-                                _buildPasswordField('पासवर्ड (Password) *', _passwordController, 'न्यूनतम 6 अक्षर', _obscurePassword, () {
-                                  setState(() => _obscurePassword = !_obscurePassword);
-                                }),
+                                _buildField(
+                                  'Email Address (ईमेल पता) *',
+                                  _emailController,
+                                  'ramesh@gmail.com',
+                                  Icons.mail_rounded,
+                                  keyboardType: TextInputType.emailAddress,
+                                  inputFormatters: [
+                                    FilteringTextInputFormatter.deny(RegExp(r'\s')),
+                                  ],
+                                  errorText: _emailError,
+                                  onChanged: _validateEmail,
+                                ),
+                                _buildPasswordField(
+                                  'Password (पासवर्ड) *',
+                                  _passwordController,
+                                  'Min 6 characters',
+                                  _obscurePassword,
+                                  () {
+                                    setState(() => _obscurePassword = !_obscurePassword);
+                                  },
+                                  errorText: _passwordError,
+                                  onChanged: _validatePassword,
+                                ),
                               ),
-                              _buildPasswordField('पासवर्ड की पुष्टि करें (Confirm Password) *', _confirmPasswordController, 'पासवर्ड पुनः दर्ज करें', _obscureConfirmPassword, () {
-                                setState(() => _obscureConfirmPassword = !_obscureConfirmPassword);
-                              }),
+                              _buildPasswordField(
+                                'Confirm Password (पासवर्ड पुष्टि) *',
+                                _confirmPasswordController,
+                                'Re-enter password',
+                                _obscureConfirmPassword,
+                                () {
+                                  setState(() => _obscureConfirmPassword = !_obscureConfirmPassword);
+                                },
+                                errorText: _confirmPasswordError,
+                                onChanged: _validateConfirmPassword,
+                              ),
                               const SizedBox(height: 12),
 
                               Container(
@@ -850,68 +1272,73 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Row(
-                                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                       children: [
-                                        Row(
-                                          children: [
-                                            Container(
-                                              padding: const EdgeInsets.all(6),
-                                              decoration: BoxDecoration(
-                                                color: _selectedLatitude != null ? const Color(0xFFEFF6FF) : const Color(0xFFFFF7ED),
-                                                shape: BoxShape.circle,
-                                              ),
-                                              child: Icon(
-                                                _selectedLatitude != null ? Icons.check_circle_rounded : Icons.location_on_rounded,
-                                                color: _selectedLatitude != null ? AppColors.brandBlue : AppColors.brandOrange,
-                                                size: 18,
-                                              ),
-                                            ),
-                                            const SizedBox(width: 8),
-                                            Column(
-                                              crossAxisAlignment: CrossAxisAlignment.start,
-                                              children: [
-                                                const Text(
-                                                  'कार्यक्षेत्र व सेवा पता *',
-                                                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13, color: AppColors.textHeading),
-                                                ),
-                                                Text(
-                                                  _selectedLatitude != null
-                                                      ? '📍 स्थान सेट: (${_selectedLatitude!.toStringAsFixed(3)}, ${_selectedLongitude!.toStringAsFixed(3)})'
-                                                      : 'नक्शे पर पिन करके सटीक पता भरें',
-                                                  style: TextStyle(
-                                                    fontSize: 10.5,
-                                                    fontWeight: FontWeight.w600,
-                                                    color: _selectedLatitude != null ? AppColors.brandBlue : AppColors.textMuted,
-                                                  ),
-                                                ),
-                                              ],
-                                            ),
-                                          ],
+                                        Container(
+                                          padding: const EdgeInsets.all(6),
+                                          decoration: BoxDecoration(
+                                            color: _selectedLatitude != null ? const Color(0xFFEFF6FF) : const Color(0xFFFFF7ED),
+                                            shape: BoxShape.circle,
+                                          ),
+                                          child: Icon(
+                                            _selectedLatitude != null ? Icons.check_circle_rounded : Icons.location_on_rounded,
+                                            color: _selectedLatitude != null ? AppColors.brandBlue : AppColors.brandOrange,
+                                            size: 18,
+                                          ),
                                         ),
+                                        const SizedBox(width: 8),
+                                        Expanded(
+                                          child: Column(
+                                            crossAxisAlignment: CrossAxisAlignment.start,
+                                            children: [
+                                              const Text(
+                                                'Service Area & Address *',
+                                                style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13, color: AppColors.textHeading),
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                              ),
+                                              Text(
+                                                _selectedLatitude != null
+                                                    ? '📍 Location: (${_selectedLatitude!.toStringAsFixed(3)}, ${_selectedLongitude!.toStringAsFixed(3)})'
+                                                    : 'Pin on map or type address below',
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: TextStyle(
+                                                  fontSize: 10.5,
+                                                  fontWeight: FontWeight.w600,
+                                                  color: _selectedLatitude != null ? AppColors.brandBlue : AppColors.textMuted,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                        const SizedBox(width: 8),
                                         InkWell(
                                           onTap: _openLocationPicker,
                                           borderRadius: BorderRadius.circular(10),
                                           child: Container(
-                                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                                             decoration: BoxDecoration(
                                               gradient: _selectedLatitude != null ? null : AppColors.brandGradient,
                                               color: _selectedLatitude != null ? const Color(0xFFEFF6FF) : null,
                                               borderRadius: BorderRadius.circular(10),
                                               border: _selectedLatitude != null ? Border.all(color: AppColors.brandBlue, width: 1.2) : null,
+                                              boxShadow: _selectedLatitude == null
+                                                  ? const [BoxShadow(color: Color(0x22FF7A00), blurRadius: 4, offset: Offset(0, 2))]
+                                                  : null,
                                             ),
                                             child: Row(
                                               mainAxisSize: MainAxisSize.min,
                                               children: [
                                                 Icon(
                                                   _selectedLatitude != null ? Icons.edit_location_alt_rounded : Icons.my_location_rounded,
-                                                  size: 14,
+                                                  size: 13,
                                                   color: _selectedLatitude != null ? AppColors.brandBlue : Colors.white,
                                                 ),
-                                                const SizedBox(width: 5),
+                                                const SizedBox(width: 4),
                                                 Text(
-                                                  _selectedLatitude != null ? 'स्थान बदलें' : '📍 नक्शे पर चुनें',
+                                                  _selectedLatitude != null ? 'Change' : 'Pick on Map',
                                                   style: TextStyle(
-                                                    fontSize: 11.5,
+                                                    fontSize: 11,
                                                     fontWeight: FontWeight.bold,
                                                     color: _selectedLatitude != null ? AppColors.brandBlue : Colors.white,
                                                   ),
@@ -926,66 +1353,97 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
                                     _buildResponsiveRow(
                                       isWide,
-                                      _buildField('कार्य क्षेत्र / शहर (City / District) *', _cityController, 'उदा. लखनऊ / अयोध्या', Icons.location_city_rounded),
-                                      _buildField('पिनकोड (Pincode)', _addressPincodeController, 'उदा. 226001', Icons.pin_drop_rounded, isPhone: true),
+                                      _buildField(
+                                        'City / District (शहर / जिला) *',
+                                        _cityController,
+                                        'e.g. Lucknow / Ayodhya',
+                                        Icons.location_city_rounded,
+                                        errorText: _cityError,
+                                        onChanged: _validateCity,
+                                      ),
+                                      _buildField(
+                                        'Pincode (पिनकोड)',
+                                        _addressPincodeController,
+                                        'e.g. 226001',
+                                        Icons.pin_drop_rounded,
+                                        keyboardType: TextInputType.number,
+                                        inputFormatters: [
+                                          FilteringTextInputFormatter.digitsOnly,
+                                          LengthLimitingTextInputFormatter(6),
+                                        ],
+                                        maxLength: 6,
+                                        errorText: _pincodeError,
+                                        onChanged: _validatePincode,
+                                      ),
                                     ),
                                     const SizedBox(height: 8),
 
-                                    _buildField('मकान / दुकान नं. या लैंडमार्क (House / Shop / Landmark)', _addressStreetController, 'उदा. दुकान नं. 4, बस स्टैंड के पास', Icons.storefront_rounded),
+                                    _buildField('House / Shop / Landmark (मकान / दुकान नं. या लैंडमार्क)', _addressStreetController, 'e.g. Shop No. 4, near Bus Stand', Icons.storefront_rounded),
                                     const SizedBox(height: 10),
 
                                     Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                                       decoration: BoxDecoration(
                                         color: const Color(0xFFFFF7ED),
-                                        borderRadius: BorderRadius.circular(10),
+                                        borderRadius: BorderRadius.circular(12),
                                         border: Border.all(color: const Color(0xFFFED7AA)),
                                       ),
-                                      child: Row(
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
                                         children: [
-                                          const Icon(Icons.radar_rounded, color: Color(0xFFEA580C), size: 16),
-                                          const SizedBox(width: 6),
-                                          const Text(
-                                            'सेवा दायरा:',
-                                            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11.5, color: AppColors.textHeading),
-                                          ),
-                                          const SizedBox(width: 6),
-                                          Container(
-                                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                            decoration: BoxDecoration(
-                                              color: AppColors.brandOrange,
-                                              borderRadius: BorderRadius.circular(6),
-                                            ),
-                                            child: Text(
-                                              '${_serviceRadius.round()} km',
-                                              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 11),
-                                            ),
-                                          ),
-                                          const SizedBox(width: 8),
-                                          Expanded(
-                                            child: SliderTheme(
-                                              data: SliderTheme.of(context).copyWith(
-                                                activeTrackColor: AppColors.brandOrange,
-                                                inactiveTrackColor: const Color(0xFFFED7AA),
-                                                thumbColor: AppColors.brandOrangeDark,
-                                                overlayColor: AppColors.brandOrange.withOpacity(0.18),
-                                                trackHeight: 3,
-                                                thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
+                                          Row(
+                                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                            children: [
+                                              const Row(
+                                                children: [
+                                                  Icon(Icons.radar_rounded, color: Color(0xFFEA580C), size: 16),
+                                                  SizedBox(width: 6),
+                                                  Text(
+                                                    'Service Radius (कार्यक्षेत्र दायरा):',
+                                                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: AppColors.textHeading),
+                                                  ),
+                                                ],
                                               ),
-                                              child: Slider(
-                                                value: _serviceRadius,
-                                                min: 1,
-                                                max: 50,
-                                                divisions: 49,
-                                                onChanged: (val) {
-                                                  setState(() => _serviceRadius = val);
-                                                },
+                                              Container(
+                                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2.5),
+                                                decoration: BoxDecoration(
+                                                  color: AppColors.brandOrange,
+                                                  borderRadius: BorderRadius.circular(6),
+                                                ),
+                                                child: Text(
+                                                  '${_serviceRadius.round()} km',
+                                                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 11),
+                                                ),
                                               ),
-                                            ),
+                                            ],
                                           ),
-                                          const Text(
-                                            '50 km',
-                                            style: TextStyle(fontSize: 10, color: AppColors.textMuted, fontWeight: FontWeight.bold),
+                                          const SizedBox(height: 4),
+                                          Row(
+                                            children: [
+                                              const Text('1 km', style: TextStyle(fontSize: 10, color: AppColors.textMuted, fontWeight: FontWeight.bold)),
+                                              Expanded(
+                                                child: SliderTheme(
+                                                  data: SliderTheme.of(context).copyWith(
+                                                    activeTrackColor: AppColors.brandOrange,
+                                                    inactiveTrackColor: const Color(0xFFFED7AA),
+                                                    thumbColor: AppColors.brandOrangeDark,
+                                                    overlayColor: AppColors.brandOrange.withOpacity(0.18),
+                                                    trackHeight: 3,
+                                                    thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
+                                                  ),
+                                                  child: Slider(
+                                                    value: _serviceRadius,
+                                                    min: 1,
+                                                    max: 50,
+                                                    divisions: 49,
+                                                    onChanged: (val) {
+                                                      setState(() => _serviceRadius = val);
+                                                    },
+                                                  ),
+                                                ),
+                                              ),
+                                              const Text('50 km', style: TextStyle(fontSize: 10, color: AppColors.textMuted, fontWeight: FontWeight.bold)),
+                                            ],
                                           ),
                                         ],
                                       ),
@@ -1014,7 +1472,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
                               _buildKycSection(isWide),
 
-                              const SizedBox(height: 28),
+                              const SizedBox(height: 20),
+
+                              _buildDeclarationSection(),
+
+                              const SizedBox(height: 24),
 
                               _buildSubmitButton(),
                             ],
@@ -1073,15 +1535,20 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 ),
               ],
             ),
-            child: const Icon(Icons.handshake_rounded, color: AppColors.brandOrange, size: 22),
+            child: const ClipOval(
+              child: Padding(
+                padding: EdgeInsets.all(3),
+                child: AppLogo(fit: BoxFit.contain),
+              ),
+            ),
           ),
           const SizedBox(width: 12),
-          const Expanded(
+          Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(
+                const Text(
                   'पार्टनर रजिस्ट्रेशन | सेवा साथी',
                   style: TextStyle(
                     color: Colors.white,
@@ -1090,10 +1557,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     letterSpacing: -0.2,
                   ),
                 ),
-                SizedBox(height: 2),
+                const SizedBox(height: 2),
                 Text(
-                  'Cooperative Clap',
-                  style: TextStyle(
+                  AppConfig.appName,
+                  style: const TextStyle(
                     color: Color(0xFFFFE4D6),
                     fontSize: 11.5,
                     fontWeight: FontWeight.w600,
@@ -1402,19 +1869,67 @@ class _RegisterScreenState extends State<RegisterScreen> {
         children: [
           _buildSectionHeader(
             icon: Icons.account_balance_wallet_rounded,
-            title: 'बैंक खाता विवरण (Bank Details) *',
-           // badgeText: 'भुगतान विवरण',
+            title: 'Bank Account Details (बैंक खाता विवरण) *',
           ),
           const SizedBox(height: 16),
           _buildResponsiveRow(
             isWide,
-            _buildField('बैंक का नाम (Bank Name) *', _bankNameController, 'उदा. State Bank of India, HDFC', Icons.business_rounded),
-            _buildField('IFSC कोड (IFSC Code) *', _ifscController, 'उदा. SBIN0001234', Icons.pin_rounded),
+            _buildField(
+              'Bank Name (बैंक का नाम) *',
+              _bankNameController,
+              'e.g. State Bank of India, HDFC',
+              Icons.business_rounded,
+              textCapitalization: TextCapitalization.words,
+              errorText: _bankNameError,
+              onChanged: _validateBankName,
+            ),
+            _buildField(
+              'IFSC Code (आईएफएससी कोड) *',
+              _ifscController,
+              'e.g. SBIN0001234',
+              Icons.pin_rounded,
+              keyboardType: TextInputType.text,
+              textCapitalization: TextCapitalization.characters,
+              inputFormatters: [
+                UpperCaseTextFormatter(),
+                FilteringTextInputFormatter.allow(RegExp(r'[a-zA-Z0-9]')),
+                LengthLimitingTextInputFormatter(11),
+              ],
+              maxLength: 11,
+              errorText: _ifscError,
+              onChanged: _validateIfsc,
+            ),
           ),
           _buildResponsiveRow(
             isWide,
-            _buildField('बैंक खाता संख्या (Account Number) *', _accNumberController, 'खाता संख्या दर्ज करें', Icons.credit_card_rounded, isPhone: true),
-            _buildField('खाता संख्या पुनः दर्ज करें (Confirm Account Number) *', _confirmAccNumberController, 'खाता संख्या पुनः दर्ज करें', Icons.credit_card_rounded, isPhone: true),
+            _buildField(
+              'Bank Account Number (खाता संख्या) *',
+              _accNumberController,
+              'Enter account number (9-18 digits)',
+              Icons.credit_card_rounded,
+              keyboardType: TextInputType.number,
+              inputFormatters: [
+                FilteringTextInputFormatter.digitsOnly,
+                LengthLimitingTextInputFormatter(18),
+              ],
+              maxLength: 18,
+              errorText: _accNumberError,
+              onChanged: _validateAccNumber,
+            ),
+            _buildField(
+              'Confirm Account Number (खाता संख्या पुनः दर्ज करें) *',
+              _confirmAccNumberController,
+              'Re-enter account number',
+              Icons.credit_card_rounded,
+              keyboardType: TextInputType.number,
+              inputFormatters: [
+                FilteringTextInputFormatter.digitsOnly,
+                LengthLimitingTextInputFormatter(18),
+              ],
+              maxLength: 18,
+              errorText: _confirmAccNumberError,
+              onChanged: _validateConfirmAccNumber,
+            ),
           ),
         ],
       ),
@@ -1427,33 +1942,49 @@ class _RegisterScreenState extends State<RegisterScreen> {
       children: [
         _buildSectionHeader(
           icon: Icons.verified_user_rounded,
-          title: 'केवाईसी सत्यापन (KYC Verification) *',
-          //badgeText: '2 अनिवार्य दस्तावेज़',
+          title: 'KYC Verification (केवाईसी सत्यापन) *',
         ),
         const SizedBox(height: 16),
 
         _buildDocumentCard(
-          docTitle: '1. आधार कार्ड (Aadhaar Card) *',
+          docTitle: '1. Aadhaar Card (आधार कार्ड) *',
           icon: Icons.badge_rounded,
           numberController: _aadhaarNumberController,
-          numberHint: '12 अंकों का आधार नंबर दर्ज करें',
-          isNumeric: true,
+          numberHint: 'Enter 12-digit Aadhaar number',
+          keyboardType: TextInputType.number,
+          inputFormatters: [
+            FilteringTextInputFormatter.digitsOnly,
+            LengthLimitingTextInputFormatter(12),
+          ],
+          maxLength: 12,
           fileName: _aadhaarFileName,
           fileBytes: _aadhaarBytes,
           onPickFile: _pickAadhaarFile,
           isWide: isWide,
+          errorText: _aadhaarError,
+          onChanged: _validateAadhaar,
         ),
         const SizedBox(height: 14),
 
         _buildDocumentCard(
-          docTitle: '2. पैन कार्ड (PAN Card) *',
+          docTitle: '2. PAN Card (पैन कार्ड) *',
           icon: Icons.credit_card_rounded,
           numberController: _panNumberController,
-          numberHint: '10 अक्षरों का पैन नंबर (उदा. ABCDE1234F)',
+          numberHint: 'Enter 10-character PAN (e.g. ABCDE1234F)',
+          keyboardType: TextInputType.text,
+          textCapitalization: TextCapitalization.characters,
+          inputFormatters: [
+            UpperCaseTextFormatter(),
+            FilteringTextInputFormatter.allow(RegExp(r'[a-zA-Z0-9]')),
+            LengthLimitingTextInputFormatter(10),
+          ],
+          maxLength: 10,
           fileName: _panFileName,
           fileBytes: _panBytes,
           onPickFile: _pickPanFile,
           isWide: isWide,
+          errorText: _panError,
+          onChanged: _validatePan,
         ),
 
         if (_extraDocs.isNotEmpty) ...[
@@ -1514,6 +2045,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     icon: Icons.description_rounded,
                     numberController: item.numberController,
                     numberHint: 'दस्तावेज़ संख्या दर्ज करें',
+                    textCapitalization: TextCapitalization.characters,
+                    inputFormatters: [
+                      UpperCaseTextFormatter(),
+                      LengthLimitingTextInputFormatter(25),
+                    ],
+                    maxLength: 25,
                     fileName: item.fileName,
                     fileBytes: item.fileBytes,
                     onPickFile: () => _pickExtraDocFile(idx),
@@ -1555,24 +2092,41 @@ class _RegisterScreenState extends State<RegisterScreen> {
     required Uint8List? fileBytes,
     required VoidCallback onPickFile,
     required bool isWide,
+    TextInputType keyboardType = TextInputType.text,
+    List<TextInputFormatter>? inputFormatters,
+    int? maxLength,
+    TextCapitalization textCapitalization = TextCapitalization.none,
     bool isNumeric = false,
     bool hideCardBorder = false,
+    String? errorText,
+    ValueChanged<String>? onChanged,
   }) {
     final hasFile = fileBytes != null;
+    final effectiveKeyboardType = isNumeric ? TextInputType.number : keyboardType;
 
     final numberField = TextField(
       controller: numberController,
-      keyboardType: isNumeric ? TextInputType.number : TextInputType.text,
+      keyboardType: effectiveKeyboardType,
+      inputFormatters: inputFormatters,
+      maxLength: maxLength,
+      textCapitalization: textCapitalization,
+      onChanged: onChanged,
+      buildCounter: (context, {required currentLength, required isFocused, maxLength}) => null,
       decoration: InputDecoration(
         hintText: numberHint,
         hintStyle: const TextStyle(fontSize: 13, color: AppColors.textMuted),
-        prefixIcon: Icon(icon, color: AppColors.brandOrange, size: 20),
+        prefixIcon: Icon(icon, color: errorText != null ? const Color(0xFFDC2626) : AppColors.brandOrange, size: 20),
         contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         filled: true,
         fillColor: const Color(0xFFFFFDFB),
+        errorText: errorText,
+        errorMaxLines: 2,
+        errorStyle: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFFDC2626)),
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: Color(0xFFFED7AA))),
         enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: Color(0xFFFED7AA))),
         focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: AppColors.brandOrange, width: 1.8)),
+        errorBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: Color(0xFFDC2626), width: 1.4)),
+        focusedErrorBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: Color(0xFFDC2626), width: 1.8)),
       ),
     );
 
@@ -1764,9 +2318,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   if (_selectedCategories.length > 1) {
                     setState(() => _selectedCategories.remove(cat));
                   } else {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('कम से कम 1 श्रेणी अनिवार्य है')),
-                    );
+                    _showAlert('कम से कम 1 श्रेणी अनिवार्य है');
                   }
                 },
                 shape: RoundedRectangleBorder(
@@ -1781,7 +2333,20 @@ class _RegisterScreenState extends State<RegisterScreen> {
     );
   }
 
-  Widget _buildField(String label, TextEditingController controller, String hint, IconData icon, {bool isPhone = false}) {
+  Widget _buildField(
+    String label,
+    TextEditingController controller,
+    String hint,
+    IconData icon, {
+    TextInputType keyboardType = TextInputType.text,
+    List<TextInputFormatter>? inputFormatters,
+    int? maxLength,
+    TextCapitalization textCapitalization = TextCapitalization.none,
+    bool isPhone = false,
+    String? errorText,
+    ValueChanged<String>? onChanged,
+  }) {
+    final effectiveKeyboardType = isPhone ? TextInputType.phone : keyboardType;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -1789,24 +2354,42 @@ class _RegisterScreenState extends State<RegisterScreen> {
         const SizedBox(height: 6),
         TextField(
           controller: controller,
-          keyboardType: isPhone ? TextInputType.phone : TextInputType.text,
+          keyboardType: effectiveKeyboardType,
+          inputFormatters: inputFormatters,
+          maxLength: maxLength,
+          textCapitalization: textCapitalization,
+          onChanged: onChanged,
+          buildCounter: (context, {required currentLength, required isFocused, maxLength}) => null,
           decoration: InputDecoration(
             hintText: hint,
             hintStyle: const TextStyle(fontSize: 13, color: AppColors.textMuted),
-            prefixIcon: Icon(icon, color: AppColors.brandOrange, size: 20),
+            prefixIcon: Icon(icon, color: errorText != null ? const Color(0xFFDC2626) : AppColors.brandOrange, size: 20),
             filled: true,
             fillColor: const Color(0xFFFFFDFB),
             contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            errorText: errorText,
+            errorMaxLines: 2,
+            errorStyle: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFFDC2626)),
             border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: Color(0xFFFED7AA))),
             enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: Color(0xFFFED7AA))),
             focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: AppColors.brandOrange, width: 1.8)),
+            errorBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: Color(0xFFDC2626), width: 1.4)),
+            focusedErrorBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: Color(0xFFDC2626), width: 1.8)),
           ),
         ),
       ],
     );
   }
 
-  Widget _buildPasswordField(String label, TextEditingController controller, String hint, bool obscureText, VoidCallback onToggle) {
+  Widget _buildPasswordField(
+    String label,
+    TextEditingController controller,
+    String hint,
+    bool obscureText,
+    VoidCallback onToggle, {
+    String? errorText,
+    ValueChanged<String>? onChanged,
+  }) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -1815,10 +2398,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
         TextField(
           controller: controller,
           obscureText: obscureText,
+          onChanged: onChanged,
           decoration: InputDecoration(
             hintText: hint,
             hintStyle: const TextStyle(fontSize: 13, color: AppColors.textMuted),
-            prefixIcon: const Icon(Icons.lock_rounded, color: AppColors.brandOrange, size: 20),
+            prefixIcon: Icon(Icons.lock_rounded, color: errorText != null ? const Color(0xFFDC2626) : AppColors.brandOrange, size: 20),
             suffixIcon: IconButton(
               icon: Icon(
                 obscureText ? Icons.visibility_off_rounded : Icons.visibility_rounded,
@@ -1830,9 +2414,14 @@ class _RegisterScreenState extends State<RegisterScreen> {
             filled: true,
             fillColor: const Color(0xFFFFFDFB),
             contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            errorText: errorText,
+            errorMaxLines: 2,
+            errorStyle: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFFDC2626)),
             border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: Color(0xFFFED7AA))),
             enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: Color(0xFFFED7AA))),
             focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: AppColors.brandOrange, width: 1.8)),
+            errorBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: Color(0xFFDC2626), width: 1.4)),
+            focusedErrorBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: Color(0xFFDC2626), width: 1.8)),
           ),
         ),
       ],
@@ -1889,6 +2478,67 @@ class _RegisterScreenState extends State<RegisterScreen> {
           onChanged: onChanged,
         ),
       ],
+    );
+  }
+
+  Widget _buildDeclarationSection() {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: _isDeclarationAccepted ? const Color(0xFFF0FDF4) : const Color(0xFFFFFDFB),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: _isDeclarationAccepted ? const Color(0xFF86EFAC) : const Color(0xFFFED7AA),
+          width: 1.2,
+        ),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 24,
+            height: 24,
+            child: Checkbox(
+              value: _isDeclarationAccepted,
+              activeColor: AppColors.brandOrange,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(5)),
+              onChanged: (val) {
+                setState(() => _isDeclarationAccepted = val ?? false);
+              },
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: GestureDetector(
+              onTap: () {
+                setState(() => _isDeclarationAccepted = !_isDeclarationAccepted);
+              },
+              child: const Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'घोषणा पत्र (Declaration) *',
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.textHeading,
+                    ),
+                  ),
+                  SizedBox(height: 4),
+                  Text(
+                    'मैं प्रमाणित करता/करती हूँ कि मेरे द्वारा दिए गए सभी विवरण व दस्तावेज़ पूर्णतः सत्य और सही हैं। किसी भी गलत जानकारी पाए जाने पर मेरी सदस्यता निरस्त की जा सकती है।',
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      color: AppColors.textSubheading,
+                      height: 1.4,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 

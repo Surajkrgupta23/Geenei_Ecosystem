@@ -1,0 +1,21 @@
+-keep class io.flutter.app.** { *; }
+-keep class io.flutter.plugin.** { *; }
+-keep class io.flutter.util.** { *; }
+-keep class io.flutter.view.** { *; }
+-keep class io.flutter.** { *; }
+-keep class io.flutter.plugins.** { *; }
+-keep class com.google.firebase.messaging.** { *; }
+-keep class * extends com.google.firebase.messaging.FirebaseMessagingService { *; }
+-keep class * implements com.google.firebase.components.ComponentRegistrar { *; }
+-keepnames class com.google.firebase.components.ComponentRegistrar
+-keep class com.google.firebase.crashlytics.** { *; }
+-keep class com.google.firebase.perf.** { *; }
+-keep class com.google.firebase.remoteconfig.** { *; }
+-keep class com.google.firebase.inappmessaging.** { *; }
+-keep class com.google.firebase.analytics.** { *; }
+-keepattributes *Annotation*,SourceFile,LineNumberTable
+-renamesourcefileattribute SourceFile
+-dontwarn io.flutter.embedding.**
+-keepclassmembers class * {
+    @androidx.annotation.Keep *;
+}

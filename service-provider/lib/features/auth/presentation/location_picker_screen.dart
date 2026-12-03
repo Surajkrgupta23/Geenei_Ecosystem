@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
@@ -72,6 +73,7 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
 
   bool _isSearching = false;
   bool _isReverseGeocoding = false;
+  bool _isLocating = false;
   List<Map<String, dynamic>> _searchResults = [];
   Timer? _searchDebounce;
   Timer? _mapMoveDebounce;
@@ -155,7 +157,13 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
         },
       );
 
-      final data = response.data;
+      dynamic data = response.data;
+      if (data is String) {
+        try {
+          data = jsonDecode(data);
+        } catch (_) {}
+      }
+
       if (data != null && data is Map && data['features'] is List) {
         final List features = data['features'];
         final List<Map<String, dynamic>> list = [];
@@ -226,9 +234,116 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
     _reverseGeocode(target);
   }
 
+  Future<void> _getCurrentLocation() async {
+    if (_isLocating) return;
+    setState(() => _isLocating = true);
+
+    try {
+      // 1. Try ipwho.is
+      final response = await _dio.get('https://ipwho.is/').timeout(const Duration(seconds: 4));
+      if (response.data != null) {
+        final data = response.data is Map ? response.data : jsonDecode(response.data.toString());
+        if (data['success'] == true && data['latitude'] != null && data['longitude'] != null) {
+          final lat = (data['latitude'] as num).toDouble();
+          final lng = (data['longitude'] as num).toDouble();
+          final target = LatLng(lat, lng);
+          _moveToLocation(target);
+          return;
+        }
+      }
+    } catch (_) {
+      try {
+        // 2. Fallback to freeipapi.com
+        final response2 = await _dio.get('https://freeipapi.com/api/json').timeout(const Duration(seconds: 4));
+        if (response2.data != null) {
+          final data = response2.data is Map ? response2.data : jsonDecode(response2.data.toString());
+          if (data['latitude'] != null && data['longitude'] != null) {
+            final lat = (data['latitude'] as num).toDouble();
+            final lng = (data['longitude'] as num).toDouble();
+            final target = LatLng(lat, lng);
+            _moveToLocation(target);
+            return;
+          }
+        }
+      } catch (_) {}
+    } finally {
+      if (mounted) {
+        setState(() => _isLocating = false);
+      }
+    }
+
+    final defaultPos = widget.initialLatitude != null && widget.initialLongitude != null
+        ? LatLng(widget.initialLatitude!, widget.initialLongitude!)
+        : const LatLng(26.8467, 80.9462);
+    _moveToLocation(defaultPos);
+  }
+
   Future<void> _reverseGeocode(LatLng coords) async {
     setState(() => _isReverseGeocoding = true);
 
+    // Tier 1: OpenStreetMap Nominatim Reverse Geocoding (Accept-Language: en for detailed English address)
+    try {
+      final response = await _dio.get(
+        'https://nominatim.openstreetmap.org/reverse',
+        queryParameters: {
+          'format': 'jsonv2',
+          'lat': coords.latitude,
+          'lon': coords.longitude,
+          'addressdetails': '1',
+          'accept-language': 'en',
+        },
+        options: Options(
+          headers: {
+            'User-Agent': 'CooperativeClap/1.0 (service-provider-app)',
+          },
+        ),
+      );
+
+      dynamic data = response.data;
+      if (data is String) {
+        try {
+          data = jsonDecode(data);
+        } catch (_) {}
+      }
+
+      if (data != null && data is Map) {
+        final addressMap = data['address'] is Map ? (data['address'] as Map) : {};
+        final road = addressMap['road'] ?? addressMap['neighbourhood'] ?? addressMap['suburb'] ?? addressMap['residential'];
+        final landmark = addressMap['amenity'] ?? addressMap['building'] ?? addressMap['shop'] ?? addressMap['tourism'];
+        final city = addressMap['city'] ?? addressMap['town'] ?? addressMap['village'] ?? addressMap['city_district'];
+        final district = addressMap['county'] ?? addressMap['state_district'] ?? city;
+        final state = addressMap['state'];
+        final postcode = addressMap['postcode'];
+
+        final parts = <String>[];
+        if (landmark != null && landmark.toString().isNotEmpty) parts.add(landmark.toString());
+        if (road != null && road.toString().isNotEmpty && road.toString() != landmark?.toString()) parts.add(road.toString());
+        if (city != null && city.toString().isNotEmpty) parts.add(city.toString());
+        if (district != null && district.toString().isNotEmpty && district.toString() != city?.toString()) parts.add(district.toString());
+        if (state != null && state.toString().isNotEmpty) parts.add(state.toString());
+        if (postcode != null && postcode.toString().isNotEmpty) parts.add(postcode.toString());
+
+        String resolved = parts.join(', ');
+        if (resolved.isEmpty && data['display_name'] != null) {
+          resolved = data['display_name'].toString().replaceAll(', India', '').trim();
+        }
+
+        if (resolved.isNotEmpty) {
+          setState(() {
+            _resolvedAddress = resolved;
+            _resolvedRoad = road?.toString() ?? landmark?.toString();
+            _resolvedCity = city?.toString() ?? district?.toString();
+            _resolvedDistrict = district?.toString();
+            _resolvedState = state?.toString();
+            _resolvedPostcode = postcode?.toString();
+            _isReverseGeocoding = false;
+          });
+          return;
+        }
+      }
+    } catch (_) {}
+
+    // Tier 2: Photon Reverse Geocoder (Komoot OSM)
     try {
       final response = await _dio.get(
         'https://photon.komoot.io/reverse',
@@ -238,7 +353,13 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
         },
       );
 
-      final data = response.data;
+      dynamic data = response.data;
+      if (data is String) {
+        try {
+          data = jsonDecode(data);
+        } catch (_) {}
+      }
+
       if (data != null && data is Map && data['features'] is List && (data['features'] as List).isNotEmpty) {
         final first = (data['features'] as List).first;
         final props = first['properties'] ?? {};
@@ -251,28 +372,75 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
         final postcode = props['postcode']?.toString();
 
         final parts = <String>[];
-        if (name != null) parts.add(name);
-        if (street != null && street != name) parts.add(street);
-        if (district != null) parts.add(district);
-        if (city != null && city != district) parts.add(city);
-        if (state != null) parts.add(state);
-        if (postcode != null) parts.add(postcode);
+        if (name != null && name.isNotEmpty) parts.add(name);
+        if (street != null && street.isNotEmpty && street != name) parts.add(street);
+        if (city != null && city.isNotEmpty && city != name) parts.add(city);
+        if (district != null && district.isNotEmpty && district != city) parts.add(district);
+        if (state != null && state.isNotEmpty) parts.add(state);
+        if (postcode != null && postcode.isNotEmpty) parts.add(postcode);
 
-        setState(() {
-          _resolvedAddress = parts.isNotEmpty ? parts.join(', ') : 'चुना गया स्थान';
-          _resolvedRoad = street ?? name;
-          _resolvedCity = city ?? district;
-          _resolvedDistrict = district;
-          _resolvedState = state;
-          _resolvedPostcode = postcode;
-          _isReverseGeocoding = false;
-        });
-        return;
+        if (parts.isNotEmpty) {
+          setState(() {
+            _resolvedAddress = parts.join(', ');
+            _resolvedRoad = street ?? name;
+            _resolvedCity = city ?? district;
+            _resolvedDistrict = district;
+            _resolvedState = state;
+            _resolvedPostcode = postcode;
+            _isReverseGeocoding = false;
+          });
+          return;
+        }
+      }
+    } catch (_) {}
+
+    // Tier 3: BigDataCloud Reverse Geocoding (English Locality)
+    try {
+      final response = await _dio.get(
+        'https://api.bigdatacloud.net/data/reverse-geocode-client',
+        queryParameters: {
+          'latitude': coords.latitude,
+          'longitude': coords.longitude,
+          'localityLanguage': 'en',
+        },
+      );
+
+      dynamic data = response.data;
+      if (data is String) {
+        try {
+          data = jsonDecode(data);
+        } catch (_) {}
+      }
+
+      if (data != null && data is Map) {
+        final locality = data['locality']?.toString() ?? '';
+        final city = data['city']?.toString() ?? '';
+        final state = data['principalSubdivision']?.toString() ?? '';
+        final postcode = data['postcode']?.toString() ?? '';
+
+        final parts = <String>[];
+        if (locality.isNotEmpty) parts.add(locality);
+        if (city.isNotEmpty && city != locality) parts.add(city);
+        if (state.isNotEmpty) parts.add(state);
+        if (postcode.isNotEmpty) parts.add(postcode);
+
+        if (parts.isNotEmpty) {
+          setState(() {
+            _resolvedAddress = parts.join(', ');
+            _resolvedRoad = locality;
+            _resolvedCity = city.isNotEmpty ? city : locality;
+            _resolvedDistrict = city.isNotEmpty ? city : locality;
+            _resolvedState = state;
+            _resolvedPostcode = postcode.isNotEmpty ? postcode : null;
+            _isReverseGeocoding = false;
+          });
+          return;
+        }
       }
     } catch (_) {}
 
     setState(() {
-      _resolvedAddress = 'अक्षांश: ${coords.latitude.toStringAsFixed(4)}, रेखांश: ${coords.longitude.toStringAsFixed(4)}';
+      _resolvedAddress = 'Lat: ${coords.latitude.toStringAsFixed(4)}, Lng: ${coords.longitude.toStringAsFixed(4)}';
       _isReverseGeocoding = false;
     });
   }
@@ -338,22 +506,79 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
     );
   }
 
-  Widget _buildZoomButton(IconData icon, VoidCallback onPressed) {
-    return InkWell(
-      onTap: onPressed,
-      borderRadius: BorderRadius.circular(8),
-      child: Container(
-        width: 36,
-        height: 36,
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(8),
-          boxShadow: const [
-            BoxShadow(color: Color(0x20000000), blurRadius: 6, offset: Offset(0, 2)),
-          ],
+  Widget _buildMapControls() {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        // Zoom Controls Card
+        Container(
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(10),
+            boxShadow: const [
+              BoxShadow(color: Color(0x28000000), blurRadius: 10, offset: Offset(0, 3)),
+            ],
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              InkWell(
+                onTap: () {
+                  final cur = _mapController.camera.zoom;
+                  _mapController.move(_mapController.camera.center, (cur + 1).clamp(4.5, 18.5));
+                },
+                borderRadius: const BorderRadius.vertical(top: Radius.circular(10)),
+                child: const SizedBox(
+                  width: 40,
+                  height: 40,
+                  child: Icon(Icons.add, size: 22, color: Color(0xFF1E293B)),
+                ),
+              ),
+              Container(width: 26, height: 1, color: const Color(0xFFE2E8F0)),
+              InkWell(
+                onTap: () {
+                  final cur = _mapController.camera.zoom;
+                  _mapController.move(_mapController.camera.center, (cur - 1).clamp(4.5, 18.5));
+                },
+                borderRadius: const BorderRadius.vertical(bottom: Radius.circular(10)),
+                child: const SizedBox(
+                  width: 40,
+                  height: 40,
+                  child: Icon(Icons.remove, size: 22, color: Color(0xFF1E293B)),
+                ),
+              ),
+            ],
+          ),
         ),
-        child: Icon(icon, size: 20, color: const Color(0xFF334155)),
-      ),
+        const SizedBox(height: 10),
+        // My Location Button
+        Container(
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(10),
+            boxShadow: const [
+              BoxShadow(color: Color(0x28000000), blurRadius: 10, offset: Offset(0, 3)),
+            ],
+          ),
+          child: InkWell(
+            onTap: _isLocating ? null : _getCurrentLocation,
+            borderRadius: BorderRadius.circular(10),
+            child: SizedBox(
+              width: 40,
+              height: 40,
+              child: _isLocating
+                  ? const Center(
+                      child: SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2.2, color: AppColors.brandOrange),
+                      ),
+                    )
+                  : const Icon(Icons.my_location_rounded, size: 22, color: AppColors.brandOrange),
+            ),
+          ),
+        ),
+      ],
     );
   }
 
@@ -440,71 +665,21 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
           ),
 
           Positioned(
-            top: 66,
-            right: 12,
-            child: Container(
-              padding: const EdgeInsets.all(3),
-              decoration: BoxDecoration(
-                color: Colors.white.withOpacity(0.95),
-                borderRadius: BorderRadius.circular(20),
-                boxShadow: const [
-                  BoxShadow(color: Color(0x24000000), blurRadius: 8, offset: Offset(0, 2)),
-                ],
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  _buildModeItem('स्ट्रीट', Icons.map_outlined, MapType.street),
-                  _buildModeItem('सैटेलाइट', Icons.satellite_alt_rounded, MapType.satellite),
-                  _buildModeItem('टेरेन', Icons.terrain_rounded, MapType.terrain),
-                ],
-              ),
-            ),
+            right: 14,
+            bottom: 250,
+            child: _buildMapControls(),
           ),
 
+          // Top Bar & Mode Switcher in Safe Area (No notch overlap)
           Positioned(
-            right: 12,
-            bottom: 104,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                _buildZoomButton(Icons.add, () {
-                  _mapController.move(_currentCenter, _mapController.camera.zoom + 1);
-                }),
-                const SizedBox(height: 6),
-                _buildZoomButton(Icons.remove, () {
-                  _mapController.move(_currentCenter, _mapController.camera.zoom - 1);
-                }),
-                const SizedBox(height: 8),
-                InkWell(
-                  onTap: () {
-                    _moveToLocation(const LatLng(26.8467, 80.9462));
-                  },
-                  borderRadius: BorderRadius.circular(10),
-                  child: Container(
-                    width: 38,
-                    height: 38,
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(10),
-                      boxShadow: const [
-                        BoxShadow(color: Color(0x26000000), blurRadius: 8, offset: Offset(0, 3)),
-                      ],
-                    ),
-                    child: const Icon(Icons.my_location_rounded, size: 20, color: AppColors.brandOrange),
-                  ),
-                ),
-              ],
-            ),
-          ),
-
-          Positioned(
-            top: 12,
+            top: 10,
             left: 12,
             right: 12,
             child: SafeArea(
               bottom: false,
               child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisSize: MainAxisSize.min,
                 children: [
                   Row(
                     children: [
@@ -572,6 +747,31 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
                     ],
                   ),
 
+                  const SizedBox(height: 8),
+
+                  // Mode Selector Pill (Cleanly stacked below search bar)
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: Container(
+                      padding: const EdgeInsets.all(3),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withOpacity(0.96),
+                        borderRadius: BorderRadius.circular(20),
+                        boxShadow: const [
+                          BoxShadow(color: Color(0x24000000), blurRadius: 8, offset: Offset(0, 2)),
+                        ],
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          _buildModeItem('स्ट्रीट', Icons.map_outlined, MapType.street),
+                          _buildModeItem('सैटेलाइट', Icons.satellite_alt_rounded, MapType.satellite),
+                          _buildModeItem('टेरेन', Icons.terrain_rounded, MapType.terrain),
+                        ],
+                      ),
+                    ),
+                  ),
+
                   if (_searchResults.isNotEmpty)
                     Container(
                       margin: const EdgeInsets.only(top: 8),
@@ -615,75 +815,113 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
             ),
           ),
 
+          // Bottom Card with Detailed Address, Radius Slider, and Confirm Button
           Positioned(
             left: 12,
             right: 12,
             bottom: 12,
             child: Container(
-              padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
               decoration: BoxDecoration(
                 color: Colors.white,
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: BorderRadius.circular(20),
                 boxShadow: const [
-                  BoxShadow(color: Color(0x33000000), blurRadius: 16, offset: Offset(0, 4)),
+                  BoxShadow(color: Color(0x33000000), blurRadius: 18, offset: Offset(0, 4)),
                 ],
               ),
               child: SafeArea(
                 top: false,
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    // Detailed Address Line
                     Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Icon(Icons.location_on_rounded, color: AppColors.brandOrange, size: 18),
-                        const SizedBox(width: 6),
+                        Container(
+                          margin: const EdgeInsets.only(top: 2),
+                          padding: const EdgeInsets.all(5),
+                          decoration: const BoxDecoration(
+                            color: Color(0xFFFFF7ED),
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(Icons.location_on_rounded, color: AppColors.brandOrange, size: 18),
+                        ),
+                        const SizedBox(width: 8),
                         Expanded(
-                          child: Text(
-                            _resolvedAddress,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.textHeading,
-                            ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text(
+                                'Selected Location (चुना गया स्थान):',
+                                style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold, color: AppColors.textMuted),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                _resolvedAddress,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w800,
+                                  color: AppColors.textHeading,
+                                  height: 1.3,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                         if (_isReverseGeocoding)
                           const Padding(
-                            padding: EdgeInsets.symmetric(horizontal: 6),
+                            padding: EdgeInsets.only(left: 6, top: 4),
                             child: SizedBox(
-                              width: 12,
-                              height: 12,
+                              width: 14,
+                              height: 14,
                               child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.brandOrange),
                             ),
                           ),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFFFF7ED),
-                            borderRadius: BorderRadius.circular(6),
-                            border: Border.all(color: const Color(0xFFFED7AA)),
-                          ),
-                          child: Text(
-                            '${_radiusKm.round()} km दायरा',
-                            style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold, color: Color(0xFFEA580C)),
-                          ),
-                        ),
                       ],
                     ),
-                    const SizedBox(height: 6),
+                    const SizedBox(height: 10),
+                    const Divider(height: 1, color: Color(0xFFFFEDD5)),
+                    const SizedBox(height: 8),
 
+                    // Radius Bar Layout (KM badge at start as requested by user)
                     Row(
                       children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
+                          decoration: BoxDecoration(
+                            color: AppColors.brandOrange,
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(Icons.radar_rounded, color: Colors.white, size: 13),
+                              const SizedBox(width: 4),
+                              Text(
+                                '${_radiusKm.round()} km दायरा',
+                                style: const TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w900,
+                                  color: Colors.white,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        const Text('1 km', style: TextStyle(fontSize: 10, color: AppColors.textMuted, fontWeight: FontWeight.bold)),
                         Expanded(
                           child: SliderTheme(
                             data: SliderTheme.of(context).copyWith(
                               activeTrackColor: AppColors.brandOrange,
                               inactiveTrackColor: const Color(0xFFFED7AA),
                               thumbColor: AppColors.brandOrangeDark,
-                              overlayColor: AppColors.brandOrange.withOpacity(0.15),
-                              trackHeight: 3,
+                              overlayColor: AppColors.brandOrange.withOpacity(0.18),
+                              trackHeight: 3.5,
                               thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
                             ),
                             child: Slider(
@@ -697,32 +935,29 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
                             ),
                           ),
                         ),
-                        const SizedBox(width: 8),
-                        SizedBox(
-                          height: 36,
-                          child: ElevatedButton(
-                            onPressed: _isReverseGeocoding ? null : _confirmSelection,
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: AppColors.brandOrange,
-                              foregroundColor: Colors.white,
-                              padding: const EdgeInsets.symmetric(horizontal: 14),
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                              elevation: 0,
-                            ),
-                            child: const Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(Icons.check_circle_rounded, size: 15),
-                                SizedBox(width: 5),
-                                Text(
-                                  'स्थान चुनें',
-                                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
+                        const Text('50 km', style: TextStyle(fontSize: 10, color: AppColors.textMuted, fontWeight: FontWeight.bold)),
                       ],
+                    ),
+                    const SizedBox(height: 10),
+
+                    // Prominent Confirm Location Button (Full-width)
+                    SizedBox(
+                      width: double.infinity,
+                      height: 42,
+                      child: ElevatedButton.icon(
+                        onPressed: _isReverseGeocoding ? null : _confirmSelection,
+                        icon: const Icon(Icons.check_circle_rounded, color: Colors.white, size: 17),
+                        label: Text(
+                          'यह स्थान व ${_radiusKm.round()} km दायरा चुनें (Confirm)',
+                          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Colors.white),
+                        ),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppColors.brandOrange,
+                          foregroundColor: Colors.white,
+                          elevation: 0,
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        ),
+                      ),
                     ),
                   ],
                 ),

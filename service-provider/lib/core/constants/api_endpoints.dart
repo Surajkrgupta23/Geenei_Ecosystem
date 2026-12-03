@@ -11,4 +11,7 @@ class ApiEndpoints {
   static const String status       = 'status';
   static const String dashboard    = 'dashboard';
   static const String updateStatus = 'admin-update-status';
+  static const String updateFcmToken = 'update-fcm-token';
+  static const String notifications = 'notifications';
+  static const String markNotificationRead = 'mark-notification-read';
 }

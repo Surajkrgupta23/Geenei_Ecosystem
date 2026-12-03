@@ -173,14 +173,14 @@ class AuthController {
             }
             $photoDecoded = base64_decode($photoData);
             if ($photoDecoded !== false) {
-                $dir = __DIR__ . '/../../../uploads/photos/';
+                $dir = dirname(__DIR__, 2) . '/uploads/photos/';
                 if (!is_dir($dir)) mkdir($dir, 0755, true);
                 $pFilename = 'photo_' . time() . '_' . bin2hex(random_bytes(4)) . '.jpg';
                 file_put_contents($dir . $pFilename, $photoDecoded);
                 $profilePhoto = 'uploads/photos/' . $pFilename;
             }
         } elseif (isset($files['profile_photo']) && $files['profile_photo']['error'] === UPLOAD_ERR_OK) {
-            $dir = __DIR__ . '/../../../uploads/photos/';
+            $dir = dirname(__DIR__, 2) . '/uploads/photos/';
             if (!is_dir($dir)) mkdir($dir, 0755, true);
             $ext = strtolower(pathinfo($files['profile_photo']['name'], PATHINFO_EXTENSION));
             $pFilename = 'photo_' . time() . '_' . bin2hex(random_bytes(4)) . '.' . $ext;
@@ -196,7 +196,7 @@ class AuthController {
         }
 
         $processedDocs = [];
-        $docsDir = __DIR__ . '/../../../uploads/docs/';
+        $docsDir = dirname(__DIR__, 2) . '/uploads/docs/';
         if (!is_dir($docsDir)) mkdir($docsDir, 0755, true);
 
         foreach ($rawDocs as $idx => $d) {
@@ -239,29 +239,21 @@ class AuthController {
             return;
         }
 
-        $primaryDoc = $processedDocs[0] ?? null;
-        $idType = $primaryDoc['type'] ?? $idType;
-        $idNumber = $primaryDoc['number'] ?? $idNumber;
-        $uploadedDoc = $primaryDoc['file'] ?? null;
-        $idDocumentsJson = json_encode($processedDocs, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        // PACS & Location Foreign Key IDs (Master IDs only)
+        $districtId = !empty($input['district_id']) ? $input['district_id'] : null;
+        $tehseelId  = !empty($input['tehseel_id']) ? $input['tehseel_id'] : null;
+        $blockId    = !empty($input['block_id']) ? $input['block_id'] : null;
+        $pacsId     = !empty($input['pacs_id']) ? $input['pacs_id'] : null;
+        $fcmToken   = trim($input['fcm_token'] ?? '');
 
-        // PACS & Location Fields
-        $districtId   = !empty($input['district_id']) ? $input['district_id'] : null;
-        $districtName = trim((string)($input['district_name'] ?? ''));
-        $tehseelId    = !empty($input['tehseel_id']) ? $input['tehseel_id'] : null;
-        $tehseelName  = trim((string)($input['tehseel_name'] ?? ''));
-        $blockId      = !empty($input['block_id']) ? $input['block_id'] : null;
-        $blockName    = trim((string)($input['block_name'] ?? ''));
-        $pacsId       = !empty($input['pacs_id']) ? $input['pacs_id'] : null;
-        $pacsName     = trim((string)($input['pacs_name'] ?? ''));
-
-        // Password Storage (Plain text as requested)
+        // Password Storage
         $storedPassword = $password;
 
         // Secure Authentication Token
         $token     = bin2hex(random_bytes(32));
         $expiresAt = date('Y-m-d H:i:s', strtotime('+30 days'));
 
+        // 1. Create normalized master provider record (foreign keys only, no redundant location names)
         $providerId = $this->providerModel->create([
             'name'                => $name,
             'phone'               => $phone,
@@ -270,22 +262,15 @@ class AuthController {
             'category'            => $category,
             'experience_years'    => $expYears,
             'city'                => $city,
-            'id_type'             => $idType,
-            'id_number'           => $idNumber,
-            'id_document'         => $uploadedDoc,
-            'id_documents_json'   => $idDocumentsJson,
             'profile_photo'       => $profilePhoto,
             'verification_status' => 'pending_verification',
             'auth_token'          => $token,
+            'fcm_token'           => $fcmToken ?: null,
             'token_expires_at'    => $expiresAt,
             'district_id'         => $districtId,
-            'district_name'       => $districtName,
             'tehseel_id'          => $tehseelId,
-            'tehseel_name'        => $tehseelName,
             'block_id'            => $blockId,
-            'block_name'          => $blockName,
             'pacs_id'             => $pacsId,
-            'pacs_name'           => $pacsName,
             'bank_name'           => $bankName,
             'account_holder_name' => $accHolderName,
             'account_number'      => $accNumber,
@@ -293,7 +278,7 @@ class AuthController {
             'bank_branch'         => $bankBranch,
         ]);
 
-        // Save each document in the dedicated provider_documents table
+        // 2. Save each document ONLY in the dedicated provider_documents transaction table
         foreach ($processedDocs as $doc) {
             $this->documentModel->addDocument(
                 $providerId,
@@ -301,6 +286,77 @@ class AuthController {
                 $doc['number'],
                 $doc['file']
             );
+        }
+
+        // 3. Save In-App Notification and Send Firebase Push using Dynamic DB Templates
+        try {
+            require_once __DIR__ . '/../Models/Notification.php';
+            require_once __DIR__ . '/../Models/NotificationTemplate.php';
+            require_once __DIR__ . '/../Helpers/FcmService.php';
+
+            $tplModel   = new NotificationTemplate();
+            $notifModel = new Notification();
+
+            $vars = [
+                'name'     => $name,
+                'category' => $category,
+                'city'     => $city,
+            ];
+
+            // Render Partner Welcome Template from DB
+            $partnerTpl = $tplModel->render(
+                'registration_submitted',
+                $vars,
+                '🎉 रजिस्ट्रेशन सफलतापूर्वक सबमिट हुआ!',
+                "नमस्ते {$name}, Geenei सेवा साथी में आपका स्वागत है! आपके दस्तावेज़ सत्यापन के लिए जमा हो गए हैं।"
+            );
+
+            $notifPayload = [
+                'type'        => 'registration_submitted',
+                'provider_id' => (string)$providerId,
+                'status'      => 'pending_verification',
+            ];
+
+            // 3.1 Save In-App Notification in DB
+            $notifModel->create(
+                $providerId,
+                $partnerTpl['title'],
+                $partnerTpl['body'],
+                'registration_submitted',
+                $notifPayload
+            );
+
+            // 3.2 Send FCM Push Notification to partner device if active
+            if ($partnerTpl['is_active'] && !empty($fcmToken)) {
+                FcmService::sendToDevice(
+                    $fcmToken,
+                    $partnerTpl['title'],
+                    $partnerTpl['body'],
+                    $notifPayload
+                );
+            }
+
+            // 3.3 Render Admin Alert Template from DB & Broadcast
+            $adminTpl = $tplModel->render(
+                'admin_new_registration',
+                $vars,
+                '📢 नया पार्टनर रजिस्ट्रेशन!',
+                "{$name} ({$category}, {$city}) ने सेवा साथी के लिए आवेदन सबमिट किया है।"
+            );
+
+            if ($adminTpl['is_active']) {
+                FcmService::sendToTopic(
+                    'admin_registrations',
+                    $adminTpl['title'],
+                    $adminTpl['body'],
+                    [
+                        'type'        => 'new_provider_registration',
+                        'provider_id' => (string)$providerId,
+                    ]
+                );
+            }
+        } catch (\Throwable $t) {
+            // Push notification failure should never block registration
         }
 
         $provider = $this->providerModel->findById($providerId);
@@ -342,6 +398,12 @@ class AuthController {
         $expiresAt = date('Y-m-d H:i:s', strtotime('+30 days'));
         $this->providerModel->updateToken((int)$provider['id'], $token, $expiresAt);
 
+        $fcmToken = trim((string)($input['fcm_token'] ?? ''));
+        if ($fcmToken !== '') {
+            $this->providerModel->updateFcmToken((int)$provider['id'], $fcmToken);
+            $provider['fcm_token'] = $fcmToken;
+        }
+
         unset($provider['password']);
         $provider['auth_token'] = $token;
 
@@ -350,5 +412,42 @@ class AuthController {
             'auth_token' => $token,
             'status'     => $provider['verification_status']
         ]);
+    }
+
+    /**
+     * Update Provider FCM Device Token
+     * POST /api/update-fcm-token
+     */
+    public function updateFcmToken(array $input): void {
+        $headers = function_exists('getallheaders') ? getallheaders() : [];
+        $authHeader = $headers['Authorization']
+            ?? ($headers['authorization'] ?? ($_SERVER['HTTP_AUTHORIZATION'] ?? ($_SERVER['REDIRECT_HTTP_AUTHORIZATION'] ?? '')));
+        $token = '';
+        if (preg_match('/Bearer\s+(\S+)/i', (string)$authHeader, $matches)) {
+            $token = $matches[1];
+        }
+        if ($token === '') {
+            $token = trim((string)($input['token'] ?? ($_GET['token'] ?? '')));
+        }
+
+        if (empty($token)) {
+            Response::error('अनधिकृत अनुरोध (Unauthorized)', null, 401);
+            return;
+        }
+
+        $provider = $this->providerModel->findByToken($token);
+        if (!$provider) {
+            Response::error('अमान्य टोकन (Invalid Token)', null, 401);
+            return;
+        }
+
+        $fcmToken = trim($input['fcm_token'] ?? '');
+        if (empty($fcmToken)) {
+            Response::validationError(['fcm_token' => ['FCM टोकन आवश्यक है']]);
+            return;
+        }
+
+        $this->providerModel->updateFcmToken((int)$provider['id'], $fcmToken);
+        Response::success('FCM टोकन सफलतापूर्वक अपडेट हो गया।', ['fcm_token' => $fcmToken]);
     }
 }

@@ -176,18 +176,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             background: var(--primary-dark);
             transform: translateY(-1px);
         }
-        .credentials-hint {
-            margin-top: 24px;
-            padding-top: 18px;
-            border-top: 1px solid var(--gray-200);
-            text-align: center;
-            font-size: 12px;
-            color: var(--gray-500);
-            line-height: 1.6;
-        }
-        .credentials-hint strong {
-            color: var(--dark);
-        }
     </style>
 </head>
 <body>
@@ -220,11 +208,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             <button type="submit" class="submit-btn">लॉगिन करें (Sign In)</button>
         </form>
-
-        <div class="credentials-hint">
-            <div>🔑 Default Admin Credentials:</div>
-            <div>Username: <strong>admin</strong> | Password: <strong>admin123</strong></div>
-        </div>
     </div>
 
 </body>

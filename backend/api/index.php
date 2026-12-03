@@ -20,6 +20,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
 }
 
 require_once __DIR__ . '/../app/Helpers/Response.php';
+require_once __DIR__ . '/../app/Helpers/ImageResizer.php';
 require_once __DIR__ . '/../app/Controllers/AuthController.php';
 require_once __DIR__ . '/../app/Controllers/ProviderController.php';
 require_once __DIR__ . '/../app/Controllers/AdminController.php';
@@ -46,6 +47,77 @@ $locationModel      = new Location();
 
 try {
     switch ($action) {
+        case 'app_settings':
+        case 'settings':
+            if ($method === 'GET') {
+                $conn = Database::getConnection();
+                $res = $conn->query("SELECT setting_key, setting_value FROM `app_settings`");
+                $settings = [];
+                $baseUrl = ImageResizer::getBaseUrl();
+                if ($res) {
+                    while ($row = $res->fetch_assoc()) {
+                        $val = $row['setting_value'];
+                        // If stored as relative path starting with assets/, normalize to full URL
+                        if (is_string($val) && str_starts_with($val, 'assets/')) {
+                            $val = $baseUrl . $val;
+                        }
+                        $settings[$row['setting_key']] = $val;
+                    }
+                }
+                Response::success('Settings retrieved successfully', $settings);
+            } elseif ($method === 'POST') {
+                $conn = Database::getConnection();
+                $settingsDir = dirname(__DIR__) . '/assets/images';
+                if (!is_dir($settingsDir)) mkdir($settingsDir, 0755, true);
+                $baseUrl = ImageResizer::getBaseUrl();
+
+                // Handle multipart file uploads with auto-resize to configured app dimensions
+                if (!empty($_FILES)) {
+                    foreach ($_FILES as $key => $file) {
+                        if (isset($file['error']) && $file['error'] === UPLOAD_ERR_OK) {
+                            $tempSource = $file['tmp_name'];
+                            
+                            if ($key === 'app_logo') {
+                                $filename = 'app_logo.webp';
+                                $targetFile = $settingsDir . '/' . $filename;
+                                ImageResizer::resizeFit($tempSource, $targetFile, 512, 512);
+                            } elseif ($key === 'login_bg_image') {
+                                $filename = 'login_bg.webp';
+                                $targetFile = $settingsDir . '/' . $filename;
+                                ImageResizer::resizeCover($tempSource, $targetFile, 1080, 1920);
+                            } elseif ($key === 'register_bg_image') {
+                                $filename = 'register_bg.webp';
+                                $targetFile = $settingsDir . '/' . $filename;
+                                ImageResizer::resizeCover($tempSource, $targetFile, 1920, 1080);
+                            } else {
+                                $ext = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION)) ?: 'jpg';
+                                $filename = $key . '_' . time() . '.' . $ext;
+                                $targetFile = $settingsDir . '/' . $filename;
+                                move_uploaded_file($tempSource, $targetFile);
+                            }
+                            
+                            // Store FULL URL directly in the database
+                            $inputData[$key] = $baseUrl . 'assets/images/' . $filename;
+                        }
+                    }
+                }
+
+                $stmt = $conn->prepare("INSERT INTO `app_settings` (`setting_key`, `setting_value`) 
+                                       VALUES (?, ?) 
+                                       ON DUPLICATE KEY UPDATE `setting_value` = VALUES(`setting_value`)");
+                foreach ($inputData as $key => $val) {
+                    if ($key !== 'action' && !empty($key)) {
+                        $sVal = is_string($val) ? $val : json_encode($val);
+                        $stmt->bind_param('ss', $key, $sVal);
+                        $stmt->execute();
+                    }
+                }
+                Response::success('Settings updated successfully', $inputData);
+            } else {
+                Response::error('Method not allowed', null, 405);
+            }
+            break;
+
         case 'categories':
             if ($method === 'GET') {
                 $providerController->getCategories();
@@ -131,6 +203,14 @@ try {
             }
             break;
 
+        case 'update-fcm-token':
+            if ($method === 'POST') {
+                $authController->updateFcmToken($inputData);
+            } else {
+                Response::error('Method not allowed', null, 405);
+            }
+            break;
+
         case 'status':
             if ($method === 'GET' || $method === 'POST') {
                 $providerController->getStatus();
@@ -142,6 +222,70 @@ try {
         case 'dashboard':
             if ($method === 'GET') {
                 $providerController->getDashboard();
+            } else {
+                Response::error('Method not allowed', null, 405);
+            }
+            break;
+
+        case 'update-profile-photo':
+            if ($method === 'POST') {
+                $providerController->updateProfilePhoto($inputData, $_FILES);
+            } else {
+                Response::error('Method not allowed', null, 405);
+            }
+            break;
+
+        case 'notifications':
+            if ($method === 'GET' || $method === 'POST') {
+                $providerController->getNotifications();
+            } else {
+                Response::error('Method not allowed', null, 405);
+            }
+            break;
+
+        case 'mark-notification-read':
+            if ($method === 'POST') {
+                $providerController->markNotificationRead($inputData);
+            } else {
+                Response::error('Method not allowed', null, 405);
+            }
+            break;
+
+        case 'view-photo':
+        case 'media':
+            if ($method === 'GET') {
+                $relPath = $_GET['file'] ?? ($_GET['path'] ?? '');
+                $clean = preg_replace('/(\.\.[\/\\\\])+/', '', $relPath);
+                $candidates = [
+                    dirname(__DIR__) . '/' . ltrim($clean, '/'),
+                    dirname(__DIR__, 2) . '/' . ltrim($clean, '/'),
+                    dirname(__DIR__) . '/uploads/' . ltrim($clean, '/'),
+                    dirname(__DIR__) . '/uploads/photos/' . basename($clean),
+                ];
+                $found = null;
+                foreach ($candidates as $cand) {
+                    if (file_exists($cand) && is_file($cand)) {
+                        $found = $cand;
+                        break;
+                    }
+                }
+                if ($found) {
+                    $ext = strtolower(pathinfo($found, PATHINFO_EXTENSION));
+                    $mime = match ($ext) {
+                        'png' => 'image/png',
+                        'gif' => 'image/gif',
+                        'webp' => 'image/webp',
+                        'pdf' => 'application/pdf',
+                        default => 'image/jpeg',
+                    };
+                    header('Content-Type: ' . $mime);
+                    header('Access-Control-Allow-Origin: *');
+                    header('Cache-Control: public, max-age=86400');
+                    readfile($found);
+                    exit;
+                } else {
+                    Response::error('File not found', null, 404);
+                }
             } else {
                 Response::error('Method not allowed', null, 405);
             }
@@ -183,6 +327,30 @@ try {
         case 'admin-delete-category':
             if ($method === 'POST') {
                 $adminController->deleteCategory($inputData);
+            } else {
+                Response::error('Method not allowed', null, 405);
+            }
+            break;
+
+        case 'admin-list-notification-templates':
+            if ($method === 'GET' || $method === 'POST') {
+                $adminController->listNotificationTemplates();
+            } else {
+                Response::error('Method not allowed', null, 405);
+            }
+            break;
+
+        case 'admin-update-notification-template':
+            if ($method === 'POST') {
+                $adminController->updateNotificationTemplate($inputData);
+            } else {
+                Response::error('Method not allowed', null, 405);
+            }
+            break;
+
+        case 'admin-test-push':
+            if ($method === 'POST' || $method === 'GET') {
+                $adminController->testPush($inputData);
             } else {
                 Response::error('Method not allowed', null, 405);
             }

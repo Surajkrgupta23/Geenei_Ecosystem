@@ -1,1149 +1,841 @@
 <?php
-/**
- * Cooperative Clap - Central Web Admin Portal
- * Path: backend/admin/index.php
- * Modern Dashboard with Left Sidebar Navigation & Multi-App Management
- */
+$activePage = 'dashboard';
+$pageTitle = 'Admin Analytics Dashboard';
+$pageDesc = 'Live partner pipeline metrics, category distribution, and platform overview';
+require __DIR__ . '/includes/header.php';
+?>
 
-declare(strict_types=1);
-session_start();
+<style>
+    /* Clickable Top KPI Cards */
+    a.kpi-card {
+        background: var(--white);
+        border: 1px solid var(--gray-200);
+        border-radius: 15px;
+        padding: 18px 20px;
+        text-decoration: none;
+        color: inherit;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        gap: 10px;
+        box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03);
+        transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+        position: relative;
+        overflow: hidden;
+    }
+    a.kpi-card:hover {
+        transform: translateY(-3px);
+        box-shadow: 0 10px 24px rgba(15, 23, 42, 0.08);
+        border-color: #CBD5E1;
+    }
+    .kpi-top {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 8px;
+    }
+    .kpi-label {
+        font-size: 11.5px;
+        font-weight: 700;
+        color: var(--gray-500);
+        text-transform: uppercase;
+        letter-spacing: 0.45px;
+    }
+    .kpi-pill {
+        font-size: 11px;
+        font-weight: 700;
+        padding: 3px 8px;
+        border-radius: 999px;
+        background: #F1F5F9;
+        color: #475569;
+        white-space: nowrap;
+    }
+    .kpi-val {
+        font-size: 30px;
+        font-weight: 800;
+        color: var(--dark);
+        line-height: 1.1;
+    }
+    .kpi-sub {
+        font-size: 12px;
+        color: var(--gray-500);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+    }
+    a.kpi-card:hover .kpi-arrow {
+        color: var(--primary);
+        transform: translateX(2px);
+    }
+    .kpi-arrow {
+        font-weight: 700;
+        transition: transform 0.18s ease, color 0.18s ease;
+    }
 
-// Enforce Admin Authentication
-if (!isset($_SESSION['admin_user'])) {
-    header('Location: login.php');
-    exit;
+    /* Analytics Grid */
+    .analytics-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 20px;
+        margin-bottom: 20px;
+    }
+    @media (max-width: 1050px) {
+        .analytics-grid {
+            grid-template-columns: 1fr;
+        }
+    }
+    .analytics-card {
+        background: var(--white);
+        border: 1px solid var(--gray-200);
+        border-radius: 16px;
+        padding: 20px 22px;
+        box-shadow: 0 4px 12px rgba(15, 23, 42, 0.03);
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        min-width: 0;
+    }
+    .analytics-head {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        gap: 12px;
+        margin-bottom: 16px;
+    }
+    .analytics-head h3 {
+        font-size: 15.5px;
+        font-weight: 800;
+        color: var(--dark);
+        margin: 0;
+    }
+    .analytics-head p {
+        font-size: 12px;
+        color: var(--gray-500);
+        margin-top: 2px;
+    }
+    .analytics-link {
+        text-decoration: none;
+        font-size: 12px;
+        font-weight: 700;
+        color: var(--primary);
+        background: #FFF7ED;
+        border: 1px solid #FFEDD5;
+        padding: 5px 10px;
+        border-radius: 8px;
+        white-space: nowrap;
+        transition: all 0.15s;
+    }
+    .analytics-link:hover {
+        background: var(--primary);
+        color: #FFFFFF;
+        border-color: var(--primary);
+    }
+
+    /* Donut Layout */
+    .donut-wrap {
+        display: flex;
+        align-items: center;
+        gap: 24px;
+        flex-wrap: wrap;
+    }
+    .donut-box {
+        position: relative;
+        width: 164px;
+        height: 164px;
+        flex-shrink: 0;
+        margin: 0 auto;
+    }
+    .donut-center {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+        pointer-events: none;
+    }
+    .donut-center-val {
+        font-size: 24px;
+        font-weight: 800;
+        color: var(--dark);
+        line-height: 1;
+    }
+    .donut-center-lbl {
+        font-size: 11px;
+        font-weight: 600;
+        color: var(--gray-500);
+        margin-top: 4px;
+    }
+    .funnel-list {
+        flex: 1;
+        min-width: 210px;
+        display: flex;
+        flex-direction: column;
+        gap: 11px;
+    }
+    .funnel-row {
+        display: block;
+        text-decoration: none;
+        color: inherit;
+        padding: 4px 6px;
+        border-radius: 8px;
+        transition: background 0.15s;
+    }
+    .funnel-row:hover {
+        background: #F8FAFC;
+    }
+    .funnel-meta {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        font-size: 12.5px;
+        font-weight: 600;
+        margin-bottom: 5px;
+    }
+    .funnel-label {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        color: #1E293B;
+    }
+    .funnel-dot {
+        width: 9px;
+        height: 9px;
+        border-radius: 50%;
+        flex-shrink: 0;
+    }
+    .funnel-track {
+        height: 7px;
+        background: #F1F5F9;
+        border-radius: 999px;
+        overflow: hidden;
+    }
+    .funnel-fill {
+        height: 100%;
+        border-radius: 999px;
+        transition: width 0.5s ease;
+    }
+
+    /* Readiness Metrics Footer */
+    .readiness-strip {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 10px;
+        margin-top: 16px;
+        padding-top: 14px;
+        border-top: 1px dashed var(--gray-200);
+    }
+    .readiness-item {
+        background: #F8FAFC;
+        border: 1px solid #E2E8F0;
+        border-radius: 10px;
+        padding: 9px 11px;
+    }
+    .readiness-item span {
+        display: block;
+        font-size: 11px;
+        color: #64748B;
+        font-weight: 600;
+    }
+    .readiness-item strong {
+        display: block;
+        font-size: 15px;
+        color: #0F172A;
+        font-weight: 800;
+        margin-top: 2px;
+    }
+
+    /* Horizontal Bar Chart */
+    .bar-chart-list {
+        display: flex;
+        flex-direction: column;
+        gap: 11px;
+    }
+    .bar-row {
+        display: block;
+        text-decoration: none;
+        color: inherit;
+        padding: 4px 6px;
+        border-radius: 8px;
+        transition: background 0.15s;
+    }
+    .bar-row:hover {
+        background: #FFF7ED;
+    }
+    .bar-top {
+        display: flex;
+        justify-content: space-between;
+        font-size: 12.5px;
+        font-weight: 600;
+        color: #1E293B;
+        margin-bottom: 5px;
+        gap: 8px;
+    }
+    .bar-track {
+        height: 9px;
+        background: #F1F5F9;
+        border-radius: 999px;
+        overflow: hidden;
+    }
+    .bar-fill {
+        height: 100%;
+        border-radius: 999px;
+        background: linear-gradient(90deg, #FF7A00 0%, #F59E0B 100%);
+        transition: width 0.5s ease;
+    }
+
+    /* Timeline Column Chart */
+    .timeline-bars {
+        display: flex;
+        align-items: flex-end;
+        gap: 10px;
+        height: 170px;
+        padding: 18px 8px 4px;
+        border-bottom: 1px solid var(--gray-200);
+    }
+    .t-col {
+        flex: 1;
+        min-width: 34px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: flex-end;
+        height: 100%;
+        gap: 6px;
+    }
+    .t-count {
+        font-size: 11.5px;
+        font-weight: 800;
+        color: #0F172A;
+    }
+    .t-bar {
+        width: 100%;
+        max-width: 40px;
+        border-radius: 8px 8px 3px 3px;
+        background: linear-gradient(180deg, #FF5E00 0%, #FB923C 100%);
+        min-height: 8px;
+        transition: height 0.45s ease;
+        box-shadow: 0 3px 10px rgba(255, 94, 0, 0.2);
+    }
+    .t-labels {
+        display: flex;
+        gap: 10px;
+        padding: 8px 8px 0;
+    }
+    .t-label {
+        flex: 1;
+        min-width: 34px;
+        text-align: center;
+        font-size: 11px;
+        font-weight: 600;
+        color: var(--gray-500);
+    }
+
+    /* Quick Section Strip */
+    .quick-modules-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+        gap: 16px;
+    }
+    a.module-tile {
+        background: var(--white);
+        border: 1px solid var(--gray-200);
+        border-radius: 14px;
+        padding: 16px 18px;
+        text-decoration: none;
+        color: inherit;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        box-shadow: 0 2px 6px rgba(15, 23, 42, 0.02);
+        transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+    }
+    a.module-tile:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 8px 20px rgba(15, 23, 42, 0.07);
+        border-color: #CBD5E1;
+    }
+    .module-left {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        min-width: 0;
+    }
+    .module-icon {
+        width: 40px;
+        height: 40px;
+        border-radius: 11px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 19px;
+        flex-shrink: 0;
+    }
+    .module-badge {
+        font-size: 12px;
+        font-weight: 800;
+        padding: 4px 10px;
+        border-radius: 999px;
+        background: #F1F5F9;
+        color: #0F172A;
+        white-space: nowrap;
+        flex-shrink: 0;
+    }
+</style>
+
+<!-- ================= ROW 1: CLICKABLE KPI COUNTS ================= -->
+<div class="stats-grid" style="grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));">
+    <a href="providers.php?filter=all" class="kpi-card" style="border-left: 4px solid var(--primary);">
+        <div class="kpi-top">
+            <span class="kpi-label">Total Providers</span>
+            <span class="kpi-pill" id="kpi-total-pill">100%</span>
+        </div>
+        <div class="kpi-val" id="dash-total">-</div>
+        <div class="kpi-sub">
+            <span>Registered partners</span>
+            <span class="kpi-arrow">Open →</span>
+        </div>
+    </a>
+
+    <a href="providers.php?filter=pending_verification" class="kpi-card" style="border-left: 4px solid #F59E0B;">
+        <div class="kpi-top">
+            <span class="kpi-label">L1: Pending PACS</span>
+            <span class="kpi-pill" id="kpi-l1-pill" style="background:#FEF3C7; color:#92400E;">0%</span>
+        </div>
+        <div class="kpi-val" id="dash-l1" style="color: #D97706;">-</div>
+        <div class="kpi-sub">
+            <span>Samiti interview queue</span>
+            <span class="kpi-arrow">Filter →</span>
+        </div>
+    </a>
+
+    <a href="providers.php?filter=under_review" class="kpi-card" style="border-left: 4px solid #8B5CF6;">
+        <div class="kpi-top">
+            <span class="kpi-label">L2: Ready for Admin</span>
+            <span class="kpi-pill" id="kpi-l2-pill" style="background:#EDE9FE; color:#5B21B6;">0%</span>
+        </div>
+        <div class="kpi-val" id="dash-l2" style="color: #7C3AED;">-</div>
+        <div class="kpi-sub">
+            <span>Awaiting final approval</span>
+            <span class="kpi-arrow">Review →</span>
+        </div>
+    </a>
+
+    <a href="providers.php?filter=verified" class="kpi-card" style="border-left: 4px solid var(--success);">
+        <div class="kpi-top">
+            <span class="kpi-label">Verified Partners</span>
+            <span class="kpi-pill" id="kpi-ver-pill" style="background:#D1FAE5; color:#065F46;">0%</span>
+        </div>
+        <div class="kpi-val" id="dash-verified" style="color: var(--success);">-</div>
+        <div class="kpi-sub">
+            <span>Approved &amp; active</span>
+            <span class="kpi-arrow">View →</span>
+        </div>
+    </a>
+
+    <a href="providers.php?filter=rejected" class="kpi-card" style="border-left: 4px solid var(--danger);">
+        <div class="kpi-top">
+            <span class="kpi-label">Rejected</span>
+            <span class="kpi-pill" id="kpi-rej-pill" style="background:#FEE2E2; color:#991B1B;">0%</span>
+        </div>
+        <div class="kpi-val" id="dash-rejected" style="color: var(--danger);">-</div>
+        <div class="kpi-sub">
+            <span>Rejected / revoked</span>
+            <span class="kpi-arrow">View →</span>
+        </div>
+    </a>
+</div>
+
+<!-- ================= ROW 2: PRIMARY ANALYTICS CHARTS ================= -->
+<div class="analytics-grid">
+    <!-- Left: Verification Pipeline Donut + KYC Readiness -->
+    <div class="analytics-card">
+        <div>
+            <div class="analytics-head">
+                <div>
+                    <h3>Verification Pipeline &amp; Onboarding Health</h3>
+                    <p>Click any stage below to jump directly to those partners</p>
+                </div>
+                <a href="providers.php" class="analytics-link">All Partners →</a>
+            </div>
+
+            <div class="donut-wrap">
+                <div class="donut-box">
+                    <svg viewBox="0 0 120 120" width="164" height="164" id="pipeline-donut-svg">
+                        <circle cx="60" cy="60" r="46" fill="none" stroke="#F1F5F9" stroke-width="14"></circle>
+                    </svg>
+                    <div class="donut-center">
+                        <div class="donut-center-val" id="donut-approval-rate">0%</div>
+                        <div class="donut-center-lbl">Verified Rate</div>
+                    </div>
+                </div>
+
+                <div class="funnel-list" id="pipeline-funnel-bars">
+                    <div style="font-size:13px; color:var(--gray-500);">Loading pipeline analytics...</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="readiness-strip">
+            <div class="readiness-item">
+                <span>KYC Docs Uploaded</span>
+                <strong id="metric-kyc-rate">-</strong>
+            </div>
+            <div class="readiness-item">
+                <span>Bank Details Linked</span>
+                <strong id="metric-bank-rate">-</strong>
+            </div>
+            <div class="readiness-item">
+                <span>Active PACS Linked</span>
+                <strong id="metric-pacs-count">-</strong>
+            </div>
+        </div>
+    </div>
+
+    <!-- Right: Service Category Supply Analytics -->
+    <div class="analytics-card">
+        <div>
+            <div class="analytics-head">
+                <div>
+                    <h3>Partners by Service Category</h3>
+                    <p>Skill supply across master categories (click bar to filter)</p>
+                </div>
+                <a href="categories.php" class="analytics-link" id="cat-header-count">Categories →</a>
+            </div>
+            <div class="bar-chart-list" id="category-analytics-bars">
+                <div style="font-size:13px; color:var(--gray-500);">Loading category analytics...</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ================= ROW 3: SECONDARY ANALYTICS CHARTS ================= -->
+<div class="analytics-grid">
+    <!-- Registration Activity Timeline -->
+    <div class="analytics-card">
+        <div class="analytics-head">
+            <div>
+                <h3>Registration Trend</h3>
+                <p>Partner signups grouped by registration date</p>
+            </div>
+            <span class="kpi-pill" id="trend-summary-pill">Recent Activity</span>
+        </div>
+        <div id="registration-trend-chart">
+            <div style="font-size:13px; color:var(--gray-500); padding:30px 0; text-align:center;">Loading timeline...</div>
+        </div>
+    </div>
+
+    <!-- District & Area Coverage -->
+    <div class="analytics-card">
+        <div class="analytics-head">
+            <div>
+                <h3>Regional / City Coverage</h3>
+                <p>Click a region to filter matching service providers</p>
+            </div>
+            <span class="kpi-pill" id="region-summary-pill">0 Areas</span>
+        </div>
+        <div class="bar-chart-list" id="region-analytics-bars">
+            <div style="font-size:13px; color:var(--gray-500); padding:30px 0; text-align:center;">Loading regional breakdown...</div>
+        </div>
+    </div>
+</div>
+
+<!-- ================= ROW 4: COMPACT CLICKABLE SECTION TILES ================= -->
+<div class="quick-modules-grid">
+    <a href="providers.php" class="module-tile">
+        <div class="module-left">
+            <div class="module-icon" style="background:#FFF7ED; color:#EA580C;">👥</div>
+            <div>
+                <div style="font-weight:700; font-size:14px; color:var(--dark);">Service Providers</div>
+                <div style="font-size:12px; color:var(--gray-500);">KYC &amp; verification table</div>
+            </div>
+        </div>
+        <span class="module-badge" id="mod-providers">-</span>
+    </a>
+
+    <a href="categories.php" class="module-tile">
+        <div class="module-left">
+            <div class="module-icon" style="background:#FEFCE8; color:#CA8A04;">🏷️</div>
+            <div>
+                <div style="font-weight:700; font-size:14px; color:var(--dark);">Service Categories</div>
+                <div style="font-size:12px; color:var(--gray-500);">Manage partner skills</div>
+            </div>
+        </div>
+        <span class="module-badge" id="mod-categories">-</span>
+    </a>
+
+    <a href="settings.php" class="module-tile">
+        <div class="module-left">
+            <div class="module-icon" style="background:#EFF6FF; color:#2563EB;">⚙️</div>
+            <div>
+                <div style="font-weight:700; font-size:14px; color:var(--dark);">App Settings</div>
+                <div style="font-size:12px; color:var(--gray-500);" id="mod-settings-sub">Branding &amp; helpline</div>
+            </div>
+        </div>
+        <span class="module-badge" style="background:#DBEAFE; color:#1D4ED8;" id="mod-settings">Live</span>
+    </a>
+
+    <a href="templates.php" class="module-tile">
+        <div class="module-left">
+            <div class="module-icon" style="background:#F5F3FF; color:#7C3AED;">🔔</div>
+            <div>
+                <div style="font-weight:700; font-size:14px; color:var(--dark);">Push Templates</div>
+                <div style="font-size:12px; color:var(--gray-500);">FCM &amp; alert copy</div>
+            </div>
+        </div>
+        <span class="module-badge" id="mod-templates">-</span>
+    </a>
+</div>
+
+<script>
+function pct(count, total) {
+    if (!total) return 0;
+    return Math.round((count / total) * 100);
 }
 
-$admin = $_SESSION['admin_user'];
-?>
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Admin Dashboard — Cooperative Clap</title>
-    <style>
-        :root {
-            --primary: #FF5E00;
-            --primary-dark: #D44E00;
-            --primary-light: #FFF0E6;
-            --success: #10B981;
-            --warning: #F59E0B;
-            --danger: #EF4444;
-            --dark: #0F172A;
-            --sidebar-bg: #1E293B;
-            --sidebar-hover: #334155;
-            --sidebar-active: #FF5E00;
-            --gray-50: #F8FAFC;
-            --gray-100: #F1F5F9;
-            --gray-200: #E2E8F0;
-            --gray-400: #94A3B8;
-            --gray-500: #64748B;
-            --white: #FFFFFF;
-            --sidebar-width: 260px;
-        }
-        * {
-            box-sizing: border-box;
-            margin: 0;
-            padding: 0;
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-        }
-        body {
-            background-color: var(--gray-50);
-            color: var(--dark);
-            min-height: 100vh;
-            display: flex;
-        }
+function renderDonut(segments, total) {
+    const svg = document.getElementById('pipeline-donut-svg');
+    if (!svg) return;
+    const r = 46;
+    const cx = 60;
+    const cy = 60;
+    const circumference = 2 * Math.PI * r;
 
-        /* ================= SIDEBAR (LEFT) ================= */
-        aside.sidebar {
-            width: var(--sidebar-width);
-            background-color: var(--sidebar-bg);
-            color: var(--white);
-            height: 100vh;
-            position: fixed;
-            top: 0;
-            left: 0;
-            display: flex;
-            flex-direction: column;
-            justify-content: space-between;
-            z-index: 100;
-            box-shadow: 2px 0 10px rgba(0, 0, 0, 0.08);
-        }
-        .sidebar-brand {
-            padding: 24px 20px;
-            display: flex;
-            align-items: center;
-            gap: 12px;
-            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-        }
-        .brand-logo {
-            width: 42px;
-            height: 42px;
-            background: linear-gradient(135deg, #FF5E00, #FF8A00);
-            border-radius: 12px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            color: white;
-            font-size: 20px;
-            font-weight: 800;
-            box-shadow: 0 4px 12px rgba(255, 94, 0, 0.35);
-        }
-        .brand-text h1 {
-            font-size: 16px;
-            font-weight: 700;
-            color: var(--white);
-            line-height: 1.2;
-        }
-        .brand-text p {
-            font-size: 11px;
-            color: var(--gray-400);
-            margin-top: 2px;
-        }
+    let base = '<circle cx="60" cy="60" r="46" fill="none" stroke="#F1F5F9" stroke-width="14"></circle>';
+    if (total > 0) {
+        let offset = 0;
+        segments.forEach(seg => {
+            if (seg.count <= 0) return;
+            const segLen = (seg.count / total) * circumference;
+            const dash = `${segLen} ${circumference}`;
+            base += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${seg.color}" stroke-width="14" stroke-dasharray="${dash}" stroke-dashoffset="${-offset}" stroke-linecap="butt" transform="rotate(-90 60 60)"></circle>`;
+            offset += segLen;
+        });
+    }
+    svg.innerHTML = base;
+}
 
-        .sidebar-menu {
-            flex: 1;
-            padding: 20px 14px;
-            overflow-y: auto;
-        }
-        .menu-label {
-            font-size: 11px;
-            text-transform: uppercase;
-            letter-spacing: 0.8px;
-            color: var(--gray-400);
-            padding: 10px 12px 6px;
-            font-weight: 700;
-        }
-        .nav-item {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            width: 100%;
-            background: none;
-            border: none;
-            color: #CBD5E1;
-            padding: 12px 14px;
-            border-radius: 10px;
-            font-size: 14px;
-            font-weight: 600;
-            cursor: pointer;
-            transition: all 0.2s;
-            margin-bottom: 4px;
-            text-align: left;
-        }
-        .nav-item:hover {
-            background-color: var(--sidebar-hover);
-            color: var(--white);
-        }
-        .nav-item.active {
-            background-color: var(--primary);
-            color: var(--white);
-            box-shadow: 0 4px 12px rgba(255, 94, 0, 0.3);
-        }
-        .nav-item .nav-left {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-        }
-        .nav-badge {
-            background: rgba(255, 255, 255, 0.15);
-            padding: 2px 8px;
-            border-radius: 12px;
-            font-size: 11px;
-            font-weight: 700;
-        }
-        .nav-item.active .nav-badge {
-            background: rgba(0, 0, 0, 0.2);
-        }
+function hasKycDocs(p) {
+    if (Array.isArray(p.documents) && p.documents.length > 0) return true;
+    if (p.id_documents_json) {
+        try {
+            const arr = JSON.parse(p.id_documents_json);
+            return Array.isArray(arr) && arr.length > 0;
+        } catch (_) {}
+    }
+    return false;
+}
 
-        .sidebar-user {
-            padding: 16px;
-            border-top: 1px solid rgba(255, 255, 255, 0.08);
-            background: rgba(0, 0, 0, 0.15);
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-        }
-        .user-info {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-        }
-        .user-avatar {
-            width: 36px;
-            height: 36px;
-            border-radius: 50%;
-            background: var(--primary);
-            color: white;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-weight: 700;
-            font-size: 14px;
-        }
-        .user-name {
-            font-size: 13px;
-            font-weight: 600;
-            color: var(--white);
-        }
-        .user-role {
-            font-size: 11px;
-            color: var(--gray-400);
-        }
-        .btn-logout {
-            background: rgba(239, 68, 68, 0.15);
-            color: #FCA5A5;
-            border: 1px solid rgba(239, 68, 68, 0.3);
-            border-radius: 8px;
-            padding: 6px 10px;
-            font-size: 12px;
-            font-weight: 600;
-            cursor: pointer;
-            text-decoration: none;
-            transition: all 0.2s;
-        }
-        .btn-logout:hover {
-            background: var(--danger);
-            color: white;
-        }
+async function loadAnalyticsDashboard() {
+    try {
+        const [provRes, catRes, tplRes, setRes] = await Promise.all([
+            fetch(`${API_URL}?action=admin-list-providers`),
+            fetch(`${API_URL}?action=admin-list-categories`),
+            fetch(`${API_URL}?action=admin-list-notification-templates`),
+            fetch(`${API_URL}?action=app_settings`)
+        ]);
 
-        /* ================= MAIN CONTENT (RIGHT) ================= */
-        .main-wrapper {
-            margin-left: var(--sidebar-width);
-            flex: 1;
-            min-height: 100vh;
-            display: flex;
-            flex-direction: column;
-        }
-        header.top-header {
-            background: var(--white);
-            border-bottom: 1px solid var(--gray-200);
-            padding: 16px 36px;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            position: sticky;
-            top: 0;
-            z-index: 40;
-            box-shadow: 0 1px 3px rgba(0,0,0,0.03);
-        }
-        .page-title h2 {
-            font-size: 20px;
-            font-weight: 800;
-            color: var(--dark);
-        }
-        .page-title p {
-            font-size: 13px;
-            color: var(--gray-500);
-            margin-top: 2px;
-        }
-        .header-actions {
-            display: flex;
-            align-items: center;
-            gap: 12px;
-        }
-        .btn-action-primary {
-            background: var(--primary);
-            color: white;
-            padding: 9px 18px;
-            border-radius: 9px;
-            font-size: 13px;
-            font-weight: 700;
-            cursor: pointer;
-            border: none;
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-            transition: all 0.2s;
-            box-shadow: 0 2px 8px rgba(255, 94, 0, 0.25);
-        }
-        .btn-action-primary:hover {
-            background: var(--primary-dark);
-            transform: translateY(-1px);
-        }
+        const [provJson, catJson, tplJson, setJson] = await Promise.all([
+            provRes.json().catch(() => null),
+            catRes.json().catch(() => null),
+            tplRes.json().catch(() => null),
+            setRes.json().catch(() => null)
+        ]);
 
-        main.content-body {
-            padding: 32px 36px;
-            max-width: 1400px;
-            width: 100%;
-        }
+        const providers = (provJson && provJson.success)
+            ? (Array.isArray(provJson?.data?.providers) ? provJson.data.providers : (Array.isArray(provJson?.data) ? provJson.data : []))
+            : [];
+        const categories = (catJson && catJson.success)
+            ? (Array.isArray(catJson?.data?.categories) ? catJson.data.categories : (Array.isArray(catJson?.data) ? catJson.data : []))
+            : [];
+        const templates = (tplJson && tplJson.success)
+            ? (Array.isArray(tplJson?.data?.templates) ? tplJson.data.templates : (Array.isArray(tplJson?.data) ? tplJson.data : []))
+            : [];
 
-        /* Stats Cards */
-        .stats-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
-            gap: 20px;
-            margin-bottom: 28px;
-        }
-        .stat-card {
-            background: var(--white);
-            padding: 22px;
-            border-radius: 14px;
-            border: 1px solid var(--gray-200);
-            box-shadow: 0 2px 6px rgba(0,0,0,0.02);
-            transition: transform 0.2s;
-        }
-        .stat-card:hover {
-            transform: translateY(-2px);
-        }
-        .stat-title {
-            font-size: 12px;
-            color: var(--gray-500);
-            font-weight: 700;
-            text-transform: uppercase;
-            letter-spacing: 0.5px;
-        }
-        .stat-value {
-            font-size: 32px;
-            font-weight: 800;
-            margin-top: 8px;
-            color: var(--dark);
-        }
-        .stat-card.all { border-left: 4px solid var(--primary); }
-        .stat-card.pending { border-left: 4px solid var(--warning); }
-        .stat-card.verified { border-left: 4px solid var(--success); }
-        .stat-card.rejected { border-left: 4px solid var(--danger); }
+        const total = providers.length;
+        const l1 = providers.filter(p => !p.verification_status || p.verification_status === 'pending_verification' || p.verification_status === 'pending').length;
+        const l2 = providers.filter(p => p.verification_status === 'under_review').length;
+        const verified = providers.filter(p => p.verification_status === 'verified').length;
+        const rejected = providers.filter(p => p.verification_status === 'rejected').length;
 
-        /* Tables & Content Cards */
-        .content-card {
-            background: var(--white);
-            border-radius: 16px;
-            border: 1px solid var(--gray-200);
-            overflow: hidden;
-            box-shadow: 0 4px 12px rgba(0,0,0,0.03);
-        }
-        .card-header {
-            padding: 20px 24px;
-            border-bottom: 1px solid var(--gray-200);
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            flex-wrap: wrap;
-            gap: 16px;
-        }
-        .card-title h3 {
-            font-size: 17px;
-            font-weight: 700;
-            color: var(--dark);
-        }
-        .card-title p {
-            font-size: 13px;
-            color: var(--gray-500);
-            margin-top: 2px;
-        }
-        .filters {
-            display: flex;
-            gap: 8px;
-            flex-wrap: wrap;
-        }
-        .filter-btn {
-            background: var(--gray-100);
-            border: 1px solid var(--gray-200);
-            color: var(--gray-500);
-            padding: 8px 16px;
-            border-radius: 8px;
-            font-size: 13px;
-            font-weight: 600;
-            cursor: pointer;
-            transition: all 0.2s;
-        }
-        .filter-btn:hover {
-            background: var(--gray-200);
-            color: var(--dark);
-        }
-        .filter-btn.active {
-            background: var(--primary);
-            color: var(--white);
-            border-color: var(--primary);
-        }
+        // 1. KPI Strip
+        document.getElementById('dash-total').innerText = total;
+        document.getElementById('dash-l1').innerText = l1;
+        document.getElementById('dash-l2').innerText = l2;
+        document.getElementById('dash-verified').innerText = verified;
+        document.getElementById('dash-rejected').innerText = rejected;
 
-        .table-responsive {
-            overflow-x: auto;
-        }
-        table {
-            width: 100%;
-            border-collapse: collapse;
-            text-align: left;
-        }
-        th {
-            background: var(--gray-100);
-            padding: 14px 20px;
-            font-size: 12px;
-            font-weight: 700;
-            color: var(--gray-500);
-            text-transform: uppercase;
-            letter-spacing: 0.5px;
-            border-bottom: 1px solid var(--gray-200);
-        }
-        td {
-            padding: 16px 20px;
-            border-bottom: 1px solid var(--gray-200);
-            font-size: 14px;
-            vertical-align: middle;
-        }
-        tr:hover td {
-            background-color: #FAFCFE;
-        }
-        .provider-info {
-            display: flex;
-            align-items: center;
-            gap: 12px;
-        }
-        .avatar {
-            width: 38px;
-            height: 38px;
-            border-radius: 50%;
-            background: var(--primary-light);
-            color: var(--primary);
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-weight: 700;
-            font-size: 15px;
-        }
-        .provider-name {
-            font-weight: 600;
-            color: var(--dark);
-        }
-        .provider-id {
-            font-size: 12px;
-            color: var(--gray-500);
-        }
-        .badge {
-            display: inline-block;
-            padding: 5px 12px;
-            border-radius: 20px;
-            font-size: 12px;
-            font-weight: 600;
-            text-transform: capitalize;
-        }
-        .badge.pending_verification {
-            background: #FEF3C7;
-            color: #92400E;
-        }
-        .badge.under_review {
-            background: #E0E7FF;
-            color: #3730A3;
-        }
-        .badge.verified {
-            background: #D1FAE5;
-            color: #065F46;
-        }
-        .badge.rejected {
-            background: #FEE2E2;
-            color: #991B1B;
-        }
-        .badge.active {
-            background: #D1FAE5;
-            color: #065F46;
-        }
-        .skills-chips {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 4px;
-            max-width: 250px;
-        }
-        .chip {
-            background: var(--gray-100);
-            border: 1px solid var(--gray-200);
-            color: var(--dark);
-            padding: 3px 8px;
-            border-radius: 6px;
-            font-size: 12px;
-            font-weight: 500;
-        }
-        .action-btns {
-            display: flex;
-            gap: 8px;
-        }
-        .btn {
-            border: none;
-            padding: 7px 12px;
-            border-radius: 6px;
-            font-size: 12px;
-            font-weight: 600;
-            cursor: pointer;
-            transition: all 0.2s;
-            display: inline-flex;
-            align-items: center;
-            gap: 4px;
-        }
-        .btn-approve {
-            background: #10B981;
-            color: white;
-        }
-        .btn-approve:hover {
-            background: #059669;
-        }
-        .btn-reject {
-            background: #EF4444;
-            color: white;
-        }
-        .btn-reject:hover {
-            background: #DC2626;
-        }
-        .btn-delete {
-            background: #FEE2E2;
-            color: #991B1B;
-            border: 1px solid #FECACA;
-        }
-        .btn-delete:hover {
-            background: #EF4444;
-            color: white;
-        }
-        .empty-state {
-            text-align: center;
-            padding: 60px 20px;
-            color: var(--gray-500);
-        }
-        .toast {
-            position: fixed;
-            bottom: 24px;
-            right: 24px;
-            background: var(--dark);
-            color: white;
-            padding: 14px 20px;
-            border-radius: 10px;
-            font-size: 14px;
-            box-shadow: 0 6px 20px rgba(0,0,0,0.15);
-            display: none;
-            z-index: 1000;
-            animation: slideIn 0.3s forwards;
-        }
-        @keyframes slideIn {
-            from { transform: translateY(20px); opacity: 0; }
-            to { transform: translateY(0); opacity: 1; }
-        }
+        document.getElementById('kpi-l1-pill').innerText = `${pct(l1, total)}%`;
+        document.getElementById('kpi-l2-pill').innerText = `${pct(l2, total)}%`;
+        document.getElementById('kpi-ver-pill').innerText = `${pct(verified, total)}%`;
+        document.getElementById('kpi-rej-pill').innerText = `${pct(rejected, total)}%`;
+        document.getElementById('mod-providers').innerText = total;
 
-        /* Modal Styles */
-        .modal-overlay {
-            position: fixed;
-            top: 0;
-            left: 0;
-            right: 0;
-            bottom: 0;
-            background: rgba(15, 23, 42, 0.6);
-            display: none;
-            align-items: center;
-            justify-content: center;
-            z-index: 200;
-            backdrop-filter: blur(2px);
-        }
-        .modal {
-            background: var(--white);
-            border-radius: 18px;
-            width: 100%;
-            max-width: 480px;
-            padding: 28px;
-            box-shadow: 0 20px 40px rgba(0,0,0,0.2);
-            animation: modalFadeIn 0.25s ease;
-        }
-        @keyframes modalFadeIn {
-            from { opacity: 0; transform: scale(0.95); }
-            to { opacity: 1; transform: scale(1); }
-        }
-        .modal-header {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            margin-bottom: 20px;
-        }
-        .modal-header h3 {
-            font-size: 18px;
-            font-weight: 700;
-            color: var(--dark);
-        }
-        .modal-close {
-            background: none;
-            border: none;
-            font-size: 22px;
-            cursor: pointer;
-            color: var(--gray-500);
-        }
-        .modal-group {
-            margin-bottom: 16px;
-        }
-        .modal-group label {
-            display: block;
-            font-size: 13px;
-            font-weight: 600;
-            color: var(--dark);
-            margin-bottom: 6px;
-        }
-        .modal-input, .modal-textarea {
-            width: 100%;
-            padding: 11px 14px;
-            border: 1.5px solid var(--gray-200);
-            border-radius: 9px;
-            font-size: 14px;
-            outline: none;
-            transition: all 0.2s;
-        }
-        .modal-input:focus, .modal-textarea:focus {
-            border-color: var(--primary);
-            box-shadow: 0 0 0 3px rgba(255, 94, 0, 0.12);
-        }
-        .modal-footer {
-            display: flex;
-            justify-content: flex-end;
-            gap: 10px;
-            margin-top: 24px;
-        }
-        .btn-cancel {
-            background: var(--gray-100);
-            border: 1px solid var(--gray-200);
-            color: var(--dark);
-            padding: 9px 18px;
-            border-radius: 8px;
-            font-size: 13px;
-            font-weight: 600;
-            cursor: pointer;
-        }
-    </style>
-</head>
-<body>
+        // 2. Donut & Pipeline Funnel
+        const stages = [
+            { label: 'L1: Pending PACS', count: l1, color: '#F59E0B', filter: 'pending_verification' },
+            { label: 'L2: Ready for Admin', count: l2, color: '#8B5CF6', filter: 'under_review' },
+            { label: 'Verified & Active', count: verified, color: '#10B981', filter: 'verified' },
+            { label: 'Rejected', count: rejected, color: '#EF4444', filter: 'rejected' }
+        ];
+        renderDonut(stages, total);
+        document.getElementById('donut-approval-rate').innerText = `${pct(verified, total)}%`;
 
-    <!-- ================= LEFT SIDEBAR ================= -->
-    <aside class="sidebar">
-        <div>
-            <!-- Brand -->
-            <div class="sidebar-brand">
-                <div class="brand-logo">CP</div>
-                <div class="brand-text">
-                    <h1>Cooperative Clap</h1>
-                    <p>Central Admin Portal</p>
-                </div>
-            </div>
-
-            <!-- Navigation Links -->
-            <div class="sidebar-menu">
-                <div class="menu-label">CORE OPERATIONS</div>
-                
-                <button class="nav-item active" id="side-btn-providers" onclick="navigateTo('providers')">
-                    <div class="nav-left">
-                        <span>👥</span>
-                        <span>Service Providers</span>
+        document.getElementById('pipeline-funnel-bars').innerHTML = stages.map(s => {
+            const pVal = pct(s.count, total);
+            return `
+                <a href="providers.php?filter=${s.filter}" class="funnel-row">
+                    <div class="funnel-meta">
+                        <span class="funnel-label">
+                            <span class="funnel-dot" style="background:${s.color};"></span>
+                            ${s.label}
+                        </span>
+                        <span style="color:#0F172A;">${s.count} <span style="color:#64748B; font-weight:600;">(${pVal}%)</span></span>
                     </div>
-                    <span class="nav-badge" id="side-count-providers">0</span>
-                </button>
-
-                <button class="nav-item" id="side-btn-categories" onclick="navigateTo('categories')">
-                    <div class="nav-left">
-                        <span>🏷️</span>
-                        <span>Service Categories</span>
+                    <div class="funnel-track">
+                        <div class="funnel-fill" style="width:${total > 0 && s.count > 0 ? Math.max(pVal, 4) : 0}%; background:${s.color};"></div>
                     </div>
-                    <span class="nav-badge" id="side-count-categories">0</span>
-                </button>
+                </a>
+            `;
+        }).join('');
 
-                <div class="menu-label" style="margin-top: 20px;">APPS ECOSYSTEM</div>
-                
-                <div class="nav-item" style="opacity: 0.8; cursor: default;">
-                    <div class="nav-left">
-                        <span>📱</span>
-                        <span>App 1: Provider App</span>
-                    </div>
-                    <span class="badge active" style="font-size: 10px; padding: 2px 6px;">Live</span>
-                </div>
+        // Readiness Metrics
+        const withDocs = providers.filter(hasKycDocs).length;
+        const withBank = providers.filter(p => (p.bank_name && String(p.bank_name).trim() !== '') || (p.account_number && String(p.account_number).trim() !== '')).length;
+        const distinctPacs = new Set(providers.map(p => (p.pacs_name || '').trim()).filter(Boolean)).size;
 
-                <div class="nav-item" style="opacity: 0.5; cursor: not-allowed;">
-                    <div class="nav-left">
-                        <span>🛍️</span>
-                        <span>App 2: Customer App</span>
-                    </div>
-                    <span style="font-size: 10px; color: var(--gray-400);">Soon</span>
-                </div>
+        document.getElementById('metric-kyc-rate').innerText = `${withDocs}/${total} (${pct(withDocs, total)}%)`;
+        document.getElementById('metric-bank-rate').innerText = `${withBank}/${total} (${pct(withBank, total)}%)`;
+        document.getElementById('metric-pacs-count').innerText = `${distinctPacs} Samiti`;
 
-                <div class="nav-item" style="opacity: 0.5; cursor: not-allowed;">
-                    <div class="nav-left">
-                        <span>🚚</span>
-                        <span>App 3: Delivery App</span>
-                    </div>
-                    <span style="font-size: 10px; color: var(--gray-400);">Soon</span>
-                </div>
-            </div>
-        </div>
+        // 3. Category Analytics
+        document.getElementById('cat-header-count').innerText = `${categories.length} Categories →`;
+        document.getElementById('mod-categories').innerText = categories.length;
 
-        <!-- Sidebar User Card at Bottom -->
-        <div class="sidebar-user">
-            <div class="user-info">
-                <div class="user-avatar"><?= strtoupper(substr($admin['name'] ?? 'A', 0, 1)) ?></div>
-                <div>
-                    <div class="user-name"><?= htmlspecialchars($admin['name'] ?? 'Super Admin') ?></div>
-                    <div class="user-role">@<?= htmlspecialchars($admin['username'] ?? 'admin') ?></div>
-                </div>
-            </div>
-            <a href="logout.php" class="btn-logout" title="Log Out">Logout 🚪</a>
-        </div>
-    </aside>
+        const skillCounts = new Map();
+        categories.forEach(c => {
+            if (c.name) skillCounts.set(c.name.trim(), 0);
+        });
+        providers.forEach(p => {
+            if (!p.category) return;
+            p.category.split(',').forEach(raw => {
+                const name = raw.trim();
+                if (!name) return;
+                skillCounts.set(name, (skillCounts.get(name) || 0) + 1);
+            });
+        });
 
-    <!-- ================= RIGHT CONTENT AREA ================= -->
-    <div class="main-wrapper">
-        <header class="top-header">
-            <div class="page-title">
-                <h2 id="header-title">Service Provider Approvals</h2>
-                <p id="header-desc">Review and manage partner verification status across the platform</p>
-            </div>
-        </header>
+        const sortedCategories = Array.from(skillCounts.entries())
+            .sort((a, b) => b[1] - a[1])
+            .slice(0, 6);
+        const maxCatVal = Math.max(1, ...sortedCategories.map(item => item[1]));
 
-        <main class="content-body">
-            <!-- ================= VIEW 1: SERVICE PROVIDERS ================= -->
-            <div id="view-providers">
-                <!-- Stats Section -->
-                <div class="stats-grid">
-                    <div class="stat-card all">
-                        <div class="stat-title">Total Registered Providers</div>
-                        <div class="stat-value" id="count-all">0</div>
-                    </div>
-                    <div class="stat-card pending">
-                        <div class="stat-title">Pending Verification</div>
-                        <div class="stat-value" id="count-pending" style="color: var(--warning);">0</div>
-                    </div>
-                    <div class="stat-card verified">
-                        <div class="stat-title">Approved & Verified</div>
-                        <div class="stat-value" id="count-verified" style="color: var(--success);">0</div>
-                    </div>
-                    <div class="stat-card rejected">
-                        <div class="stat-title">Rejected Applications</div>
-                        <div class="stat-value" id="count-rejected" style="color: var(--danger);">0</div>
-                    </div>
-                </div>
-
-                <!-- Providers List Section -->
-                <div class="content-card">
-                    <div class="card-header">
-                        <div class="card-title">
-                            <h3>Partner Applications</h3>
-                            <p>Verify KYC and enable dashboard access for service providers</p>
-                        </div>
-                        <div class="filters">
-                            <button class="filter-btn active" onclick="setFilter('all', this)">All</button>
-                            <button class="filter-btn" onclick="setFilter('pending_verification', this)">Pending Review</button>
-                            <button class="filter-btn" onclick="setFilter('verified', this)">Verified</button>
-                            <button class="filter-btn" onclick="setFilter('rejected', this)">Rejected</button>
-                        </div>
-                    </div>
-
-                    <div class="table-responsive">
-                        <table>
-                            <thead>
-                                <tr>
-                                    <th>Provider</th>
-                                    <th>Phone / Email</th>
-                                    <th>Selected Categories</th>
-                                    <th>City / Area</th>
-                                    <th>Status</th>
-                                    <th>Registered On</th>
-                                    <th>Actions</th>
-                                </tr>
-                            </thead>
-                            <tbody id="providers-table-body">
-                                <tr>
-                                    <td colspan="7" class="empty-state">Loading partner applications...</td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-            </div>
-
-            <!-- ================= VIEW 2: CATEGORIES MANAGEMENT ================= -->
-            <div id="view-categories" style="display: none;">
-                <div class="content-card">
-                    <div class="card-header">
-                        <div class="card-title">
-                            <h3>Master Service Categories</h3>
-                            <p>These master categories feed the registration skill selection across all 3 apps</p>
-                        </div>
-                        <button class="btn-action-primary" onclick="openAddCategoryModal()">
-                            ➕ Add New Category
-                        </button>
-                    </div>
-
-                    <div class="table-responsive">
-                        <table>
-                            <thead>
-                                <tr>
-                                    <th>ID</th>
-                                    <th>Icon</th>
-                                    <th>Category Name</th>
-                                    <th>Description</th>
-                                    <th>Status</th>
-                                    <th>Created Date</th>
-                                    <th>Action</th>
-                                </tr>
-                            </thead>
-                            <tbody id="categories-table-body">
-                                <tr>
-                                    <td colspan="7" class="empty-state">Loading categories...</td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-            </div>
-        </main>
-    </div>
-
-    <!-- Modal: Add New Category -->
-    <div id="category-modal" class="modal-overlay">
-        <div class="modal">
-            <div class="modal-header">
-                <h3>➕ Add New Service Category</h3>
-                <button class="modal-close" onclick="closeAddCategoryModal()">&times;</button>
-            </div>
-            <form onsubmit="submitNewCategory(event)">
-                <div class="modal-group">
-                    <label for="cat-name">Category Name *</label>
-                    <input type="text" id="cat-name" class="modal-input" placeholder="e.g. Pest Control, Car Wash" required>
-                </div>
-                <div class="modal-group">
-                    <label for="cat-icon">Category Icon (Emoji / Symbol) *</label>
-                    <input type="text" id="cat-icon" class="modal-input" placeholder="e.g. 🛠️, ⚡, 🪠, 🚗, 🧹, ✂️, 💧" value="🛠️" required>
-                </div>
-                <div class="modal-group">
-                    <label for="cat-desc">Short Description</label>
-                    <textarea id="cat-desc" class="modal-textarea" rows="2" placeholder="Brief details about services under this category"></textarea>
-                </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn-cancel" onclick="closeAddCategoryModal()">Cancel</button>
-                    <button type="submit" class="btn-action-primary" id="btn-save-cat">Save Category</button>
-                </div>
-            </form>
-        </div>
-    </div>
-
-    <div id="toast" class="toast"></div>
-
-    <script>
-        const API_URL = '../api/index.php';
-        let allProviders = [];
-        let allCategories = [];
-        let currentFilter = 'all';
-
-        // Sidebar Navigation
-        function navigateTo(section) {
-            const viewProviders = document.getElementById('view-providers');
-            const viewCategories = document.getElementById('view-categories');
-            const btnProviders = document.getElementById('side-btn-providers');
-            const btnCategories = document.getElementById('side-btn-categories');
-            const headerTitle = document.getElementById('header-title');
-            const headerDesc = document.getElementById('header-desc');
-
-            if (section === 'providers') {
-                viewProviders.style.display = 'block';
-                viewCategories.style.display = 'none';
-                btnProviders.classList.add('active');
-                btnCategories.classList.remove('active');
-                headerTitle.innerText = 'Service Provider Approvals';
-                headerDesc.innerText = 'Review and manage partner verification status across the platform';
-            } else {
-                viewProviders.style.display = 'none';
-                viewCategories.style.display = 'block';
-                btnProviders.classList.remove('active');
-                btnCategories.classList.add('active');
-                headerTitle.innerText = 'Service Categories Management';
-                headerDesc.innerText = 'Manage master categories that feed all apps in the ecosystem';
-                loadCategories();
-            }
-        }
-
-        // ================= PROVIDERS =================
-        async function loadProviders() {
-            try {
-                const res = await fetch(`${API_URL}?action=admin-list-providers`);
-                const result = await res.json();
-                if (result.success) {
-                    allProviders = result.data.providers || [];
-                    document.getElementById('side-count-providers').innerText = allProviders.length;
-                    updateStats();
-                    renderTable();
-                } else {
-                    showToast('Failed to load: ' + result.message);
-                }
-            } catch (err) {
-                console.error(err);
-                showToast('Network error loading providers.');
-            }
-        }
-
-        function updateStats() {
-            const counts = {
-                all: allProviders.length,
-                pending: allProviders.filter(p => p.verification_status === 'pending_verification' || p.verification_status === 'under_review').length,
-                verified: allProviders.filter(p => p.verification_status === 'verified').length,
-                rejected: allProviders.filter(p => p.verification_status === 'rejected').length
-            };
-            document.getElementById('count-all').innerText = counts.all;
-            document.getElementById('count-pending').innerText = counts.pending;
-            document.getElementById('count-verified').innerText = counts.verified;
-            document.getElementById('count-rejected').innerText = counts.rejected;
-        }
-
-        function setFilter(filter, btn) {
-            currentFilter = filter;
-            document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
-            btn.classList.add('active');
-            renderTable();
-        }
-
-        function renderTable() {
-            const tbody = document.getElementById('providers-table-body');
-            let filtered = allProviders;
-
-            if (currentFilter !== 'all') {
-                filtered = allProviders.filter(p => p.verification_status === currentFilter);
-            }
-
-            if (filtered.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="7" class="empty-state">No service providers found in this filter.</td></tr>`;
-                return;
-            }
-
-            tbody.innerHTML = filtered.map(p => {
-                const initial = p.name ? p.name.charAt(0).toUpperCase() : 'P';
-                const avatarHtml = p.profile_photo 
-                    ? `<img src="/CP-APPP/service-provider/backend/${escapeHtml(p.profile_photo)}" class="avatar" style="object-fit:cover;" />` 
-                    : `<div class="avatar">${initial}</div>`;
-                let docBadge = '';
-                if (p.documents && p.documents.length > 0) {
-                    const docLinks = p.documents.map(d => {
-                        const fileLink = d.file_path ? `<a href="/CP-APPP/service-provider/backend/${escapeHtml(d.file_path)}" target="_blank" style="color:#0284C7; text-decoration:underline;">[View]</a>` : '';
-                        return `<span style="display:inline-block; margin-right:6px;">• ${escapeHtml(d.document_type)}: <strong>${escapeHtml(d.document_number)}</strong> ${fileLink}</span>`;
-                    }).join(' ');
-                    docBadge = `<div style="font-size:11px; color:#059669; font-weight:700; margin-top:3px;">📁 ${p.documents.length} Docs: ${docLinks}</div>`;
-                } else if (p.id_documents_json) {
-                    try {
-                        const docs = JSON.parse(p.id_documents_json);
-                        docBadge = `<div style="font-size:11px; color:#059669; font-weight:700; margin-top:2px;">📁 ${docs.length} KYC Docs</div>`;
-                    } catch (_) {}
-                }
-                const skills = p.category ? p.category.split(',').map(s => `<span class="chip">${escapeHtml(s.trim())}</span>`).join('') : '<span class="chip">General</span>';
-                const status = p.verification_status || 'pending_verification';
-                const formattedDate = p.created_at ? p.created_at.split(' ')[0] : '-';
-
-                let actionHtml = '';
-                if (status === 'verified') {
-                    actionHtml = `<button class="btn btn-reject" onclick="updateStatus(${p.id}, 'rejected')">Revoke / Reject</button>`;
-                } else if (status === 'rejected') {
-                    actionHtml = `<button class="btn btn-approve" onclick="updateStatus(${p.id}, 'verified')">Re-Approve</button>`;
-                } else {
-                    actionHtml = `
-                        <div class="action-btns">
-                            <button class="btn btn-approve" onclick="updateStatus(${p.id}, 'verified')">✓ Approve</button>
-                            <button class="btn btn-reject" onclick="updateStatus(${p.id}, 'rejected')">✕ Reject</button>
-                        </div>
-                    `;
-                }
-
+        const catBarsEl = document.getElementById('category-analytics-bars');
+        if (sortedCategories.length === 0) {
+            catBarsEl.innerHTML = '<div style="font-size:13px; color:var(--gray-500); padding:20px 0;">No categories available yet.</div>';
+        } else {
+            catBarsEl.innerHTML = sortedCategories.map(([catName, count]) => {
+                const w = count > 0 ? Math.max(Math.round((count / maxCatVal) * 100), 6) : 0;
                 return `
-                    <tr>
-                        <td>
-                            <div class="provider-info">
-                                ${avatarHtml}
-                                <div>
-                                    <div class="provider-name">${escapeHtml(p.name)}</div>
-                                    <div class="provider-id">ID: #${p.id}</div>
-                                    ${docBadge}
-                                </div>
-                            </div>
-                        </td>
-                        <td>
-                            <div><strong>${escapeHtml(p.phone)}</strong></div>
-                            <div style="font-size: 12px; color: var(--gray-500);">${escapeHtml(p.email || '-')}</div>
-                        </td>
-                        <td><div class="skills-chips">${skills}</div></td>
-                        <td>
-                            <div><strong>${escapeHtml(p.city || '-')}</strong></div>
-                            ${p.pacs_name ? `<div style="font-size:11.5px; color:#EA580C; font-weight:700; margin-top:2px;">🏢 ${escapeHtml(p.pacs_name)}</div>` : ''}
-                            ${p.district_name ? `<div style="font-size:11px; color:var(--gray-500);">${escapeHtml(p.district_name)}${p.block_name ? ` • Block: ` + escapeHtml(p.block_name) : ''}</div>` : ''}
-                            ${p.bank_name ? `<div style="font-size:11px; color:#2563EB; font-weight:600; margin-top:2px;">🏦 ${escapeHtml(p.bank_name)} (A/C: ${escapeHtml(p.account_number || '')}) • IFSC: ${escapeHtml(p.ifsc_code || '')}</div>` : ''}
-                        </td>
-                        <td><span class="badge ${status}">${formatStatus(status)}</span></td>
-                        <td>${formattedDate}</td>
-                        <td>${actionHtml}</td>
-                    </tr>
+                    <a href="providers.php?q=${encodeURIComponent(catName)}" class="bar-row">
+                        <div class="bar-top">
+                            <span>${escapeHtml(catName)}</span>
+                            <span>${count} partner${count === 1 ? '' : 's'}</span>
+                        </div>
+                        <div class="bar-track">
+                            <div class="bar-fill" style="width:${w}%;"></div>
+                        </div>
+                    </a>
                 `;
             }).join('');
         }
 
-        async function updateStatus(providerId, newStatus) {
-            let reason = '';
-            if (newStatus === 'rejected') {
-                reason = prompt('Please enter rejection reason (optional):', 'Documents incomplete or invalid') || 'Review failed';
-            }
+        // 4. Registration Timeline
+        const dateCounts = new Map();
+        providers.forEach(p => {
+            if (!p.created_at) return;
+            const datePart = String(p.created_at).split(' ')[0];
+            if (!datePart) return;
+            dateCounts.set(datePart, (dateCounts.get(datePart) || 0) + 1);
+        });
+        const sortedDates = Array.from(dateCounts.entries())
+            .sort((a, b) => a[0].localeCompare(b[0]))
+            .slice(-7);
 
-            try {
-                const res = await fetch(`${API_URL}?action=admin-update-status`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        provider_id: providerId,
-                        status: newStatus,
-                        reason: reason
-                    })
-                });
-
-                const data = await res.json();
-                if (data.success) {
-                    showToast(`Partner #${providerId} status updated to ${newStatus.toUpperCase()}`);
-                    loadProviders();
-                } else {
-                    showToast('Failed: ' + data.message);
-                }
-            } catch (err) {
-                console.error(err);
-                showToast('Error updating status.');
-            }
-        }
-
-        // ================= CATEGORIES =================
-        async function loadCategories() {
-            try {
-                const res = await fetch(`${API_URL}?action=admin-list-categories`);
-                const result = await res.json();
-                if (result.success) {
-                    allCategories = result.data.categories || [];
-                    document.getElementById('side-count-categories').innerText = allCategories.length;
-                    renderCategoriesTable();
-                } else {
-                    showToast('Failed to load categories: ' + result.message);
-                }
-            } catch (err) {
-                console.error(err);
-                showToast('Error loading categories.');
-            }
-        }
-
-        function renderCategoriesTable() {
-            const tbody = document.getElementById('categories-table-body');
-            if (allCategories.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="7" class="empty-state">No categories found. Click "+ Add New Category" to create one.</td></tr>`;
-                return;
-            }
-
-            tbody.innerHTML = allCategories.map(cat => {
-                const iconDisplay = cat.icon && !cat.icon.startsWith('fa-') ? cat.icon : '🛠️';
-                const createdDate = cat.created_at ? cat.created_at.split(' ')[0] : '-';
+        const trendEl = document.getElementById('registration-trend-chart');
+        if (sortedDates.length === 0) {
+            trendEl.innerHTML = '<div style="font-size:13px; color:var(--gray-500); padding:34px 0; text-align:center;">No registration dates available yet.</div>';
+        } else {
+            const maxDay = Math.max(1, ...sortedDates.map(d => d[1]));
+            document.getElementById('trend-summary-pill').innerText = `${sortedDates.length} Active Day${sortedDates.length === 1 ? '' : 's'}`;
+            const barsHtml = sortedDates.map(([d, cnt]) => {
+                const h = Math.max(Math.round((cnt / maxDay) * 105), 14);
                 return `
-                    <tr>
-                        <td><strong>#${cat.id}</strong></td>
-                        <td style="font-size: 20px;">${escapeHtml(iconDisplay)}</td>
-                        <td><strong>${escapeHtml(cat.name)}</strong></td>
-                        <td style="color: var(--gray-500);">${escapeHtml(cat.description || '-')}</td>
-                        <td><span class="badge active">Active</span></td>
-                        <td>${createdDate}</td>
-                        <td>
-                            <button class="btn btn-delete" onclick="deleteCategory(${cat.id}, '${escapeHtml(cat.name)}')">🗑️ Delete</button>
-                        </td>
-                    </tr>
+                    <div class="t-col" title="${escapeHtml(d)}: ${cnt} registrations">
+                        <span class="t-count">${cnt}</span>
+                        <div class="t-bar" style="height:${h}px;"></div>
+                    </div>
+                `;
+            }).join('');
+            const labelsHtml = sortedDates.map(([d]) => {
+                const shortDate = d.length >= 10 ? d.slice(5) : d;
+                return `<div class="t-label">${escapeHtml(shortDate)}</div>`;
+            }).join('');
+            trendEl.innerHTML = `<div class="timeline-bars">${barsHtml}</div><div class="t-labels">${labelsHtml}</div>`;
+        }
+
+        // 5. Regional / District Coverage
+        const regionCounts = new Map();
+        providers.forEach(p => {
+            const region = (p.district_name || p.city || 'Unspecified').trim();
+            regionCounts.set(region, (regionCounts.get(region) || 0) + 1);
+        });
+        const sortedRegions = Array.from(regionCounts.entries())
+            .sort((a, b) => b[1] - a[1])
+            .slice(0, 5);
+        document.getElementById('region-summary-pill').innerText = `${regionCounts.size} Area${regionCounts.size === 1 ? '' : 's'}`;
+
+        const regEl = document.getElementById('region-analytics-bars');
+        if (sortedRegions.length === 0) {
+            regEl.innerHTML = '<div style="font-size:13px; color:var(--gray-500); padding:34px 0; text-align:center;">No regional partner data yet.</div>';
+        } else {
+            const maxReg = Math.max(1, ...sortedRegions.map(r => r[1]));
+            regEl.innerHTML = sortedRegions.map(([regName, cnt]) => {
+                const w = Math.max(Math.round((cnt / maxReg) * 100), 8);
+                return `
+                    <a href="providers.php?q=${encodeURIComponent(regName)}" class="bar-row">
+                        <div class="bar-top">
+                            <span>📍 ${escapeHtml(regName)}</span>
+                            <span>${cnt} (${pct(cnt, total)}%)</span>
+                        </div>
+                        <div class="bar-track">
+                            <div class="bar-fill" style="width:${w}%; background: linear-gradient(90deg, #3B82F6 0%, #6366F1 100%);"></div>
+                        </div>
+                    </a>
                 `;
             }).join('');
         }
 
-        function openAddCategoryModal() {
-            document.getElementById('category-modal').style.display = 'flex';
-            document.getElementById('cat-name').value = '';
-            document.getElementById('cat-desc').value = '';
-            document.getElementById('cat-name').focus();
-        }
+        // 6. Templates & Settings Quick Badges
+        const activeTpl = templates.filter(t => Number(t.is_active) === 1 || t.is_active === true).length;
+        document.getElementById('mod-templates').innerText = `${activeTpl}/${templates.length} Active`;
 
-        function closeAddCategoryModal() {
-            document.getElementById('category-modal').style.display = 'none';
-        }
-
-        async function submitNewCategory(e) {
-            e.preventDefault();
-            const name = document.getElementById('cat-name').value.trim();
-            const icon = document.getElementById('cat-icon').value.trim() || '🛠️';
-            const desc = document.getElementById('cat-desc').value.trim();
-
-            if (!name) {
-                alert('Please enter category name');
-                return;
+        if (setJson && setJson.success && setJson.data) {
+            if (setJson.data.support_helpline) {
+                document.getElementById('mod-settings-sub').innerText = `Helpline: ${setJson.data.support_helpline}`;
             }
-
-            const btn = document.getElementById('btn-save-cat');
-            btn.disabled = true;
-            btn.innerText = 'Saving...';
-
-            try {
-                const res = await fetch(`${API_URL}?action=admin-add-category`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        name: name,
-                        icon: icon,
-                        description: desc
-                    })
-                });
-
-                const data = await res.json();
-                if (data.success) {
-                    showToast(`Category "${name}" added successfully! 🎉`);
-                    closeAddCategoryModal();
-                    loadCategories();
-                    navigateTo('categories');
-                } else {
-                    alert('Error: ' + data.message);
-                }
-            } catch (err) {
-                console.error(err);
-                alert('Network error while saving category.');
-            } finally {
-                btn.disabled = false;
-                btn.innerText = 'Save Category';
+            if (setJson.data.app_name) {
+                document.getElementById('mod-settings').innerText = setJson.data.app_name;
             }
         }
+    } catch (e) {
+        console.error('Analytics load error:', e);
+    }
+}
 
-        async function deleteCategory(id, name) {
-            if (!confirm(`Are you sure you want to delete category "${name}"?`)) {
-                return;
-            }
+loadAnalyticsDashboard();
+</script>
 
-            try {
-                const res = await fetch(`${API_URL}?action=admin-delete-category`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ id: id })
-                });
-
-                const data = await res.json();
-                if (data.success) {
-                    showToast(`Category "${name}" deleted.`);
-                    loadCategories();
-                } else {
-                    alert('Error: ' + data.message);
-                }
-            } catch (err) {
-                console.error(err);
-                alert('Network error deleting category.');
-            }
-        }
-
-        function formatStatus(status) {
-            return status.replace('_', ' ');
-        }
-
-        function escapeHtml(str) {
-            if (!str) return '';
-            return str.replace(/[&<>'"]/g, 
-                tag => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[tag] || tag)
-            );
-        }
-
-        function showToast(msg) {
-            const toast = document.getElementById('toast');
-            toast.innerText = msg;
-            toast.style.display = 'block';
-            setTimeout(() => {
-                toast.style.display = 'none';
-            }, 3500);
-        }
-
-        // Initialize on load
-        loadProviders();
-        loadCategories();
-    </script>
-</body>
-</html>
+<?php require __DIR__ . '/includes/footer.php'; ?>

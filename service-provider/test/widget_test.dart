@@ -3,6 +3,6 @@ import 'package:cp_provider_app/main.dart';
 
 void main() {
   testWidgets('App smoke test', (WidgetTester tester) async {
-    await tester.pumpWidget(const CooperativeClapApp(isLoggedIn: false));
+    await tester.pumpWidget(const CooperativeClapApp());
   });
 }
