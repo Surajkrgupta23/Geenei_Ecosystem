@@ -11,8 +11,25 @@ class AppConfig {
   // Single Live & Local Backend Config
   static const String liveBackendRoot = 'https://risingayodhya.com/cp_backend/';
   static const String localBackendRoot = 'http://localhost/CP-APPP/service-provider/backend/';
-  static const String liveBaseUrl = '${liveBackendRoot}api/index.php';
-  static const String localBaseUrl = '${localBackendRoot}api/index.php';
+  static const String liveBaseUrl = '${liveBackendRoot}provider_backend/api/index.php';
+  static const String localBaseUrl = '${localBackendRoot}provider_backend/api/index.php';
+
+  static String get backendRoot {
+    if (kIsWeb) {
+      final host = Uri.base.host;
+      final origin = Uri.base.origin;
+      if (host == 'localhost' ||
+          host == '127.0.0.1' ||
+          host.startsWith('192.168.') ||
+          host.startsWith('10.') ||
+          host.startsWith('172.')) {
+        return '$origin/CP-APPP/service-provider/backend';
+      }
+    }
+    return liveBackendRoot.endsWith('/')
+        ? liveBackendRoot.substring(0, liveBackendRoot.length - 1)
+        : liveBackendRoot;
+  }
 
   static String get baseUrl {
     final remoteOverride = RemoteConfigService.apiBaseUrlOverride;
@@ -28,7 +45,7 @@ class AppConfig {
           host.startsWith('192.168.') ||
           host.startsWith('10.') ||
           host.startsWith('172.')) {
-        return '$origin/CP-APPP/service-provider/backend/api/index.php';
+        return '$origin/CP-APPP/service-provider/backend/provider_backend/api/index.php';
       }
     }
     return liveBaseUrl;

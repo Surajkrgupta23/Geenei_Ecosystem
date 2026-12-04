@@ -182,7 +182,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final pacs = (_provider?['pacs_name'] as String?) ?? '-';
     final block = (_provider?['block_name'] as String?) ?? '-';
     final district = (_provider?['district_name'] as String?) ?? '-';
+    final streetAddress = (_provider?['street_address'] as String?)?.trim() ?? '';
+    final pincode = (_provider?['pincode'] as String?)?.trim() ?? '';
+    final rawLat = _provider?['latitude'];
+    final rawLng = _provider?['longitude'];
+    final gpsText = (rawLat != null && rawLng != null)
+        ? '${double.tryParse(rawLat.toString())?.toStringAsFixed(4) ?? rawLat}, ${double.tryParse(rawLng.toString())?.toStringAsFixed(4) ?? rawLng}'
+        : '-';
+    final expYears = (_provider?['experience_years'] as num?)?.toInt() ??
+        int.tryParse((_provider?['experience_years'] ?? '0').toString()) ??
+        0;
     final bankName = (_provider?['bank_name'] as String?) ?? '-';
+    final accHolderName = (_provider?['account_holder_name'] as String?)?.trim() ?? '';
+    final bankBranch = (_provider?['bank_branch'] as String?)?.trim() ?? '';
     final ifsc = (_provider?['ifsc_code'] as String?) ?? '-';
     final rawAcc = (_provider?['account_number'] as String?) ?? '';
     final maskedAcc = rawAcc.length > 4 ? '•••• •••• ${rawAcc.substring(rawAcc.length - 4)}' : (rawAcc.isNotEmpty ? rawAcc : '-');
@@ -393,7 +405,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               _buildInfoRow('Mobile Number', phone.isNotEmpty && phone != '-' ? '+91 $phone' : '-'),
                               _buildInfoRow('Email Address', email),
                               _buildInfoRow('Service Categories', category),
-                              _buildInfoRow('Service Location / City', city),
+                              _buildInfoRow('Work Experience', '$expYears Years'),
+                              if (streetAddress.isNotEmpty) _buildInfoRow('Street / Landmark', streetAddress),
+                              _buildInfoRow('Service Location / City', pincode.isNotEmpty ? '$city ($pincode)' : city),
+                              if (gpsText != '-') _buildInfoRow('GPS Coordinates', gpsText),
                             ],
                           ),
                           const SizedBox(height: 14),
@@ -418,6 +433,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             iconColor: const Color(0xFF059669),
                             children: [
                               _buildInfoRow('Bank Name', bankName),
+                              if (accHolderName.isNotEmpty) _buildInfoRow('Account Holder', accHolderName),
+                              if (bankBranch.isNotEmpty) _buildInfoRow('Bank Branch', bankBranch),
                               _buildInfoRow('Account Number', maskedAcc),
                               _buildInfoRow('IFSC Code', ifsc),
                             ],

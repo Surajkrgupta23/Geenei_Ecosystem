@@ -889,12 +889,27 @@ $pageDesc = $pageDesc ?? 'Review and manage partner verification status across t
                     <span class="nav-badge" id="side-count-providers">-</span>
                 </a>
 
+                <a href="bookings.php" class="nav-item <?= $activePage === 'bookings' ? 'active' : '' ?>" style="text-decoration: none;">
+                    <div class="nav-left">
+                        <span>📅</span>
+                        <span>Bookings</span>
+                    </div>
+                </a>
+
                 <a href="categories.php" class="nav-item <?= $activePage === 'categories' ? 'active' : '' ?>" style="text-decoration: none;">
                     <div class="nav-left">
                         <span>🏷️</span>
                         <span>Service Categories</span>
                     </div>
                     <span class="nav-badge" id="side-count-categories">-</span>
+                </a>
+
+                <a href="services.php" class="nav-item <?= $activePage === 'services' ? 'active' : '' ?>" style="text-decoration: none;">
+                    <div class="nav-left">
+                        <span>🛠️</span>
+                        <span>Services & Pricing</span>
+                    </div>
+                    <span class="nav-badge" id="side-count-services">-</span>
                 </a>
 
                 <a href="settings.php" class="nav-item <?= $activePage === 'settings' ? 'active' : '' ?>" style="text-decoration: none;">
@@ -958,7 +973,7 @@ $pageDesc = $pageDesc ?? 'Review and manage partner verification status across t
 
     <!-- Shared Admin Helpers (Loaded before page scripts) -->
     <script>
-        const API_URL = '../api/index.php';
+        const API_URL = '../provider_backend/api/index.php';
 
         function escapeHtml(str) {
             if (str === null || str === undefined) return '';

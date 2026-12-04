@@ -51,6 +51,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   final _cityController = TextEditingController();
   final _addressStreetController = TextEditingController();
   final _addressPincodeController = TextEditingController();
+  final _experienceController = TextEditingController();
   final _passwordController = TextEditingController();
   final _confirmPasswordController = TextEditingController();
 
@@ -166,6 +167,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
     _cityController.dispose();
     _addressStreetController.dispose();
     _addressPincodeController.dispose();
+    _experienceController.dispose();
     _passwordController.dispose();
     _confirmPasswordController.dispose();
     _bankNameController.dispose();
@@ -1028,12 +1030,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
       }
     }
 
-    final fullCityParts = [
-      if (_addressStreetController.text.trim().isNotEmpty) _addressStreetController.text.trim(),
-      city,
-      if (_addressPincodeController.text.trim().isNotEmpty) 'पिन: ${_addressPincodeController.text.trim()}',
-    ];
-    final fullCity = fullCityParts.isNotEmpty ? fullCityParts.join(', ') : city;
+    final String streetAddress = _addressStreetController.text.trim();
+    final String enteredHolderName = _accHolderNameController.text.trim();
+    final String bankBranch = _branchController.text.trim();
+    final int expYears = (int.tryParse(_experienceController.text.trim()) ?? 0).clamp(0, 70);
 
     setState(() => _isLoading = true);
     if (NotificationService.fcmToken == null || NotificationService.fcmToken!.isEmpty) {
@@ -1047,12 +1047,14 @@ class _RegisterScreenState extends State<RegisterScreen> {
         'phone': phone,
         'email': email,
         'category': _selectedCategories.join(', '),
-        'city': fullCity,
+        'city': city,
+        'street_address': streetAddress,
+        'pincode': pincode,
         'latitude': _selectedLatitude,
         'longitude': _selectedLongitude,
         'service_radius': _serviceRadius.round(),
         'password': password,
-        'experience_years': 3,
+        'experience_years': expYears,
         'district_id': _selectedDistrictId,
         'district_name': _selectedDistrictName,
         'tehseel_id': _selectedTehseelId,
@@ -1063,10 +1065,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
         'pacs_name': _selectedPacsName,
         'profile_photo_base64': _profilePhotoBase64,
         'bank_name': bankName,
-        'account_holder_name': name,
+        'account_holder_name': enteredHolderName.isNotEmpty ? enteredHolderName : name,
         'account_number': accNumber,
         'ifsc_code': ifscCode,
-        'bank_branch': '',
+        'bank_branch': bankBranch,
+        'declaration_accepted': _isDeclarationAccepted,
         'documents': documentsList,
         'fcm_token': NotificationService.fcmToken ?? '',
       },
@@ -1103,7 +1106,16 @@ class _RegisterScreenState extends State<RegisterScreen> {
           'phone': phone,
           'email': email,
           'category': _selectedCategories.join(', '),
-          'city': fullCity,
+          'city': city,
+          'street_address': streetAddress,
+          'pincode': pincode,
+          'latitude': _selectedLatitude,
+          'longitude': _selectedLongitude,
+          'service_radius': _serviceRadius.round(),
+          'experience_years': expYears,
+          'account_holder_name': enteredHolderName.isNotEmpty ? enteredHolderName : name,
+          'bank_branch': bankBranch,
+          'declaration_accepted': _isDeclarationAccepted,
           'profile_photo': _profilePhotoBase64,
           'verification_status': 'pending_verification',
         });
@@ -1453,6 +1465,19 @@ class _RegisterScreenState extends State<RegisterScreen> {
                               ),
                               const SizedBox(height: 12),
                               _buildCategorySelectorField(),
+                              const SizedBox(height: 12),
+                              _buildField(
+                                'Work Experience in Years (कार्य अनुभव - वर्षों में)',
+                                _experienceController,
+                                'e.g. 3 (वैकल्पिक)',
+                                Icons.workspace_premium_rounded,
+                                keyboardType: TextInputType.number,
+                                inputFormatters: [
+                                  FilteringTextInputFormatter.digitsOnly,
+                                  LengthLimitingTextInputFormatter(2),
+                                ],
+                                maxLength: 2,
+                              ),
 
                               const SizedBox(height: 22),
                               const Divider(color: Color(0xFFFFEDD5), height: 1, thickness: 1),
@@ -1929,6 +1954,23 @@ class _RegisterScreenState extends State<RegisterScreen> {
               maxLength: 18,
               errorText: _confirmAccNumberError,
               onChanged: _validateConfirmAccNumber,
+            ),
+          ),
+          _buildResponsiveRow(
+            isWide,
+            _buildField(
+              'Account Holder Name (खाताधारक का नाम)',
+              _accHolderNameController,
+              'Same as Full Name if left blank',
+              Icons.person_outline_rounded,
+              textCapitalization: TextCapitalization.words,
+            ),
+            _buildField(
+              'Bank Branch Name (बैंक शाखा का नाम)',
+              _branchController,
+              'e.g. Civil Lines, Ayodhya',
+              Icons.store_mall_directory_rounded,
+              textCapitalization: TextCapitalization.words,
             ),
           ),
         ],

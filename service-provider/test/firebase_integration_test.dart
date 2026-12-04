@@ -149,6 +149,121 @@ void main() {
       expect(find.byType(PendingScreen), findsOneWidget);
     });
   });
+
+  group('3-Attempt Re-Apply verification UI gate', () {
+    testWidgets('hides Re-Apply button during pending_verification and under_review', (tester) async {
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: PendingScreen(
+            initialProviderData: {
+              'name': 'Ramesh Kumar',
+              'verification_status': 'pending_verification',
+              'attempt_count': 1,
+              'max_attempts': 3,
+              'remaining_attempts': 2,
+              'can_reapply': false,
+            },
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(find.byKey(const Key('reapply_verification_button')), findsNothing);
+      expect(find.byKey(const Key('attempts_exhausted_banner')), findsNothing);
+      expect(find.text('प्रयास 1/3'), findsOneWidget);
+
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: PendingScreen(
+            initialProviderData: {
+              'name': 'Ramesh Kumar',
+              'verification_status': 'under_review',
+              'attempt_count': 2,
+              'max_attempts': 3,
+              'remaining_attempts': 1,
+              'can_reapply': false,
+              'active_request': {
+                'attempt_no': 2,
+                'step_1_pacs': {
+                  'action': 'approved',
+                  'actor_name': 'राम प्रकाश (समिति)',
+                  'remarks': 'Samiti KYC verified',
+                },
+              },
+            },
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(find.byKey(const Key('reapply_verification_button')), findsNothing);
+      expect(find.text('प्रयास 2/3'), findsOneWidget);
+      expect(find.textContaining('Samiti KYC verified'), findsOneWidget);
+    });
+
+    testWidgets('shows Re-Apply button ONLY when rejected and attempt_count < max_attempts', (tester) async {
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: PendingScreen(
+            initialProviderData: {
+              'name': 'Ramesh Kumar',
+              'verification_status': 'rejected',
+              'rejection_reason': 'Blurred Aadhaar photo',
+              'attempt_count': 1,
+              'max_attempts': 3,
+              'remaining_attempts': 2,
+              'can_reapply': true,
+              'active_request': {
+                'attempt_no': 1,
+                'step_1_pacs': {
+                  'action': 'approved',
+                  'actor_name': 'PACS Adhyaksh',
+                  'remarks': 'L1 OK',
+                },
+                'step_2_admin': {
+                  'action': 'rejected',
+                  'actor_name': 'Super Admin',
+                  'remarks': 'Blurred Aadhaar photo',
+                },
+              },
+            },
+          ),
+        ),
+      );
+      await tester.pump();
+
+      expect(find.byKey(const Key('reapply_verification_button')), findsOneWidget);
+      expect(find.textContaining('2 अवसर शेष'), findsOneWidget);
+      // Verify Step 1 PACS log wasn't overwritten by Step 2 rejection
+      expect(find.textContaining('Step 1 (PACS Adhyaksh): L1 OK'), findsOneWidget);
+      expect(find.textContaining('Step 2 (Super Admin): Blurred Aadhaar photo'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('reapply_verification_button')));
+      await tester.pumpAndSettle();
+      expect(find.text('पुनः आवेदन (प्रयास #2/3)'), findsOneWidget);
+    });
+
+    testWidgets('hides Re-Apply button and shows exhausted banner when 3/3 attempts used', (tester) async {
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: PendingScreen(
+            initialProviderData: {
+              'name': 'Ramesh Kumar',
+              'verification_status': 'rejected',
+              'rejection_reason': 'Final criteria not met',
+              'attempt_count': 3,
+              'max_attempts': 3,
+              'remaining_attempts': 0,
+              'can_reapply': false,
+            },
+          ),
+        ),
+      );
+      await tester.pump();
+
+      expect(find.byKey(const Key('reapply_verification_button')), findsNothing);
+      expect(find.byKey(const Key('attempts_exhausted_banner')), findsOneWidget);
+      expect(find.text('प्रयास 3/3'), findsOneWidget);
+    });
+  });
 }
 
 class _MockRequestHandler extends RequestInterceptorHandler {

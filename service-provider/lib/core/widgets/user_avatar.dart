@@ -43,15 +43,7 @@ class UserAvatar extends StatelessWidget {
       } else if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
         imageProvider = NetworkImage(trimmed);
       } else {
-        String base = AppConfig.baseUrl;
-        if (base.contains('/api/index.php')) {
-          base = base.replaceAll('/api/index.php', '');
-        } else if (base.contains('/index.php')) {
-          base = base.replaceAll('/index.php', '');
-        }
-        if (base.endsWith('/')) {
-          base = base.substring(0, base.length - 1);
-        }
+        final base = AppConfig.backendRoot;
         final cleanPath = trimmed.startsWith('/') ? trimmed.substring(1) : trimmed;
         imageProvider = NetworkImage('$base/$cleanPath');
       }
