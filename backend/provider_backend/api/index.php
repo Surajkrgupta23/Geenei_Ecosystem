@@ -342,7 +342,7 @@ try {
 
         case 'admin-save-service':
             if ($method === 'POST') {
-                $adminController->saveService($_POST ?: $input);
+                $adminController->saveService($_POST ?: $inputData);
             } else {
                 Response::error('Method not allowed', null, 405);
             }
@@ -350,7 +350,7 @@ try {
 
         case 'admin-toggle-service':
             if ($method === 'POST') {
-                $adminController->toggleServiceStatus($input);
+                $adminController->toggleServiceStatus($inputData);
             } else {
                 Response::error('Method not allowed', null, 405);
             }
@@ -358,7 +358,7 @@ try {
 
         case 'admin-delete-service':
             if ($method === 'POST') {
-                $adminController->deleteService($input);
+                $adminController->deleteService($inputData);
             } else {
                 Response::error('Method not allowed', null, 405);
             }
@@ -374,7 +374,31 @@ try {
 
         case 'admin-add-category':
             if ($method === 'POST') {
-                $adminController->addCategory($inputData);
+                $adminController->addCategory($_POST ?: $inputData);
+            } else {
+                Response::error('Method not allowed', null, 405);
+            }
+            break;
+
+        case 'admin-update-category-image':
+            if ($method === 'POST') {
+                $adminController->updateCategoryImage($_POST ?: $inputData);
+            } else {
+                Response::error('Method not allowed', null, 405);
+            }
+            break;
+
+        case 'admin-update-category-icon':
+            if ($method === 'POST') {
+                $adminController->updateCategoryIcon($inputData);
+            } else {
+                Response::error('Method not allowed', null, 405);
+            }
+            break;
+
+        case 'admin-toggle-category':
+            if ($method === 'POST') {
+                $adminController->toggleCategoryStatus($inputData);
             } else {
                 Response::error('Method not allowed', null, 405);
             }
@@ -409,6 +433,22 @@ try {
                 $adminController->testPush($inputData);
             } else {
                 Response::error('Method not allowed', null, 405);
+            }
+            break;
+
+        case 'provider-bookings':
+            if ($method === 'GET') {
+                $providerController->getAssignedBookings();
+            } else {
+                Response::error('Method Not Allowed', null, 405);
+            }
+            break;
+
+        case 'provider-booking-action':
+            if ($method === 'POST') {
+                $providerController->updateBookingAction($inputData);
+            } else {
+                Response::error('Method Not Allowed', null, 405);
             }
             break;
 

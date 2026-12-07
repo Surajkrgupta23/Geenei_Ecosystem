@@ -203,14 +203,14 @@ class AuthController {
             }
             $photoDecoded = base64_decode($photoData);
             if ($photoDecoded !== false) {
-                $dir = dirname(__DIR__, 2) . '/uploads/photos/';
+                $dir = dirname(__DIR__, 3) . '/uploads/photos/';
                 if (!is_dir($dir)) mkdir($dir, 0755, true);
                 $pFilename = 'photo_' . time() . '_' . bin2hex(random_bytes(4)) . '.jpg';
                 file_put_contents($dir . $pFilename, $photoDecoded);
                 $profilePhoto = 'uploads/photos/' . $pFilename;
             }
         } elseif (isset($files['profile_photo']) && $files['profile_photo']['error'] === UPLOAD_ERR_OK) {
-            $dir = dirname(__DIR__, 2) . '/uploads/photos/';
+            $dir = dirname(__DIR__, 3) . '/uploads/photos/';
             if (!is_dir($dir)) mkdir($dir, 0755, true);
             $ext = strtolower(pathinfo($files['profile_photo']['name'], PATHINFO_EXTENSION));
             $pFilename = 'photo_' . time() . '_' . bin2hex(random_bytes(4)) . '.' . $ext;
@@ -226,7 +226,7 @@ class AuthController {
         }
 
         $processedDocs = [];
-        $docsDir = dirname(__DIR__, 2) . '/uploads/docs/';
+        $docsDir = dirname(__DIR__, 3) . '/uploads/docs/';
         if (!is_dir($docsDir)) mkdir($docsDir, 0755, true);
 
         foreach ($rawDocs as $idx => $d) {

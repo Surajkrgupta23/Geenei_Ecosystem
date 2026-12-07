@@ -16,7 +16,13 @@ class CatalogController {
     }
 
     public function listCategories(): void {
-        $res = $this->db->query("SELECT * FROM categories WHERE status = 1 ORDER BY id ASC");
+        $sql = "SELECT c.*,
+                       (SELECT COUNT(*) FROM services s
+                        WHERE s.category_id = c.id AND s.is_active = 1 AND s.deleted_at IS NULL) AS service_count
+                FROM categories c
+                WHERE c.status = 1
+                ORDER BY c.id ASC";
+        $res = $this->db->query($sql);
         $categories = $res ? $res->fetch_all(MYSQLI_ASSOC) : [];
         Response::success('Categories loaded', ['categories' => $categories]);
     }

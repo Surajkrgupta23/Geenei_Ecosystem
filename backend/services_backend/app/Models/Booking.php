@@ -115,6 +115,19 @@ class Booking {
 
             $this->db->commit();
 
+            if ($assignedProviderId) {
+                $this->notifyAssignedProvider(
+                    $assignedProviderId,
+                    $bookingId,
+                    $bookingCode,
+                    $categoryId,
+                    $scheduledDate,
+                    $slotHour,
+                    $totalAmount,
+                    $address
+                );
+            }
+
             return [
                 'booking_id'           => $bookingId,
                 'booking_code'         => $bookingCode,
@@ -132,18 +145,82 @@ class Booking {
     }
 
     /**
-     * Phase 3: 4-Layer Filter (Skill/Category + Radius + Verified/Active + No Slot Overlap)
+     * Check available hourly slots for a category, location, and date
+     * 4-Layer Filter: Skill/Category + Provider's `service_radius` + Verified + No Slot Overlap
+     */
+    public function getAvailableSlots(int $categoryId, float $lat, float $lng, string $date): array {
+        $tz = new DateTimeZone('Asia/Kolkata');
+        $nowIst = new DateTime('now', $tz);
+        $candidateHours = [9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19];
+        $isToday = ($date === $nowIst->format('Y-m-d'));
+        $currentHour = (int) $nowIst->format('G');
+
+        $slots = [];
+        foreach ($candidateHours as $hour) {
+            if ($isToday && $hour <= $currentHour) {
+                continue;
+            }
+            $sql = "SELECT COUNT(*) AS cnt FROM (
+                        SELECT p.id,
+                               (6371 * ACOS(
+                                   LEAST(1, GREATEST(-1,
+                                       COS(RADIANS(?)) * COS(RADIANS(p.latitude)) * COS(RADIANS(p.longitude) - RADIANS(?))
+                                       + SIN(RADIANS(?)) * SIN(RADIANS(p.latitude))
+                                   ))
+                               )) AS distance_km,
+                               COALESCE(p.service_radius, 15) AS radius_km
+                        FROM providers p
+                        INNER JOIN categories c ON c.id = ?
+                        WHERE p.verification_status = 'verified'
+                          AND p.latitude IS NOT NULL
+                          AND p.longitude IS NOT NULL
+                          AND p.category LIKE CONCAT('%', c.name, '%')
+                          AND NOT EXISTS (
+                              SELECT 1 FROM bookings b
+                              WHERE b.provider_id = p.id
+                                AND b.scheduled_date = ?
+                                AND b.slot_hour = ?
+                                AND b.status IN ('assigned', 'accepted', 'on_the_way', 'arrived', 'in_progress')
+                          )
+                        HAVING distance_km <= radius_km
+                    ) AS avail";
+            $stmt = $this->db->prepare($sql);
+            $availableCount = 0;
+            if ($stmt) {
+                $stmt->bind_param("dddisi", $lat, $lng, $lat, $categoryId, $date, $hour);
+                $stmt->execute();
+                $row = $stmt->get_result()->fetch_assoc();
+                $availableCount = (int) ($row['cnt'] ?? 0);
+                $stmt->close();
+            }
+            if ($availableCount > 0) {
+                $slots[] = [
+                    'hour'                => $hour,
+                    'available_providers' => $availableCount,
+                ];
+            }
+        }
+        return $slots;
+    }
+
+    /**
+     * Phase 3: 4-Layer Filter (Skill/Category + Radius + Verified + No Slot Overlap)
      */
     public function autoAssignProvider(int $bookingId, int $categoryId, float $lat, float $lng, string $date, int $slotHour): ?int {
         $sql = "SELECT p.id,
                        (6371 * ACOS(
-                           COS(RADIANS(?)) * COS(RADIANS(p.latitude)) * COS(RADIANS(p.longitude) - RADIANS(?))
-                           + SIN(RADIANS(?)) * SIN(RADIANS(p.latitude))
-                       )) AS distance_km
+                           LEAST(1, GREATEST(-1,
+                               COS(RADIANS(?)) * COS(RADIANS(p.latitude)) * COS(RADIANS(p.longitude) - RADIANS(?))
+                               + SIN(RADIANS(?)) * SIN(RADIANS(p.latitude))
+                           ))
+                       )) AS distance_km,
+                       COALESCE(p.service_radius, 15) AS radius_km
                 FROM providers p
-                WHERE p.status = 'verified'
+                INNER JOIN categories c ON c.id = ?
+                WHERE p.verification_status = 'verified'
                   AND p.latitude IS NOT NULL
                   AND p.longitude IS NOT NULL
+                  AND p.category LIKE CONCAT('%', c.name, '%')
                   AND NOT EXISTS (
                       SELECT 1 FROM bookings b
                       WHERE b.provider_id = p.id
@@ -151,7 +228,7 @@ class Booking {
                         AND b.slot_hour = ?
                         AND b.status IN ('assigned', 'accepted', 'on_the_way', 'arrived', 'in_progress')
                   )
-                HAVING distance_km <= COALESCE((SELECT service_radius_km FROM providers WHERE id = p.id), 15)
+                HAVING distance_km <= radius_km
                 ORDER BY distance_km ASC
                 LIMIT 1";
 
@@ -159,7 +236,7 @@ class Booking {
         if (!$stmt) {
             return null;
         }
-        $stmt->bind_param("dddsi", $lat, $lng, $lat, $date, $slotHour);
+        $stmt->bind_param("dddisi", $lat, $lng, $lat, $categoryId, $date, $slotHour);
         $stmt->execute();
         $row = $stmt->get_result()->fetch_assoc();
 
@@ -171,6 +248,68 @@ class Booking {
             return $providerId;
         }
         return null;
+    }
+
+    /**
+     * Send FCM push notification to the newly allotted provider (non-blocking).
+     */
+    private function notifyAssignedProvider(
+        int $providerId,
+        int $bookingId,
+        string $bookingCode,
+        int $categoryId,
+        string $scheduledDate,
+        int $slotHour,
+        float $totalAmount,
+        string $address
+    ): void {
+        try {
+            $stmt = $this->db->prepare(
+                "SELECT p.fcm_token, c.name AS category_name
+                 FROM providers p
+                 LEFT JOIN categories c ON c.id = ?
+                 WHERE p.id = ?
+                 LIMIT 1"
+            );
+            if (!$stmt) {
+                return;
+            }
+            $stmt->bind_param("ii", $categoryId, $providerId);
+            $stmt->execute();
+            $row = $stmt->get_result()->fetch_assoc();
+            $stmt->close();
+
+            $fcmToken = trim((string) ($row['fcm_token'] ?? ''));
+            if ($fcmToken === '') {
+                return;
+            }
+
+            $fcmPath = __DIR__ . '/../../../provider_backend/app/Helpers/FcmService.php';
+            if (!file_exists($fcmPath)) {
+                return;
+            }
+            require_once $fcmPath;
+
+            $catName = trim((string) ($row['category_name'] ?? 'Service'));
+            $h12 = $slotHour % 12 === 0 ? 12 : $slotHour % 12;
+            $ampm = $slotHour >= 12 ? 'PM' : 'AM';
+            $slotLabel = sprintf('%02d:00 %s', $h12, $ampm);
+
+            $title = "नया काम मिला! (#{$bookingCode})";
+            $body = "{$catName} • {$scheduledDate} ({$slotLabel}) • ₹" . number_format($totalAmount, 2) . " — {$address}";
+
+            FcmService::sendToDevice($fcmToken, $title, $body, [
+                'type'           => 'new_booking',
+                'booking_id'     => (string) $bookingId,
+                'booking_code'   => $bookingCode,
+                'category_id'    => (string) $categoryId,
+                'scheduled_date' => $scheduledDate,
+                'slot_hour'      => (string) $slotHour,
+                'total_amount'   => (string) $totalAmount,
+            ]);
+        } catch (Throwable $ignored) {
+            // Non-blocking: booking creation stays successful even if push fails
+        }
     }
 
     public function getCustomerBookings(int $customerId): array {
@@ -190,7 +329,8 @@ class Booking {
 
     public function getBookingDetail(int $bookingId, int $customerId): ?array {
         $stmt = $this->db->prepare(
-            "SELECT b.*, c.name AS category_name, p.name AS provider_name, p.phone AS provider_phone
+            "SELECT b.*, c.name AS category_name, p.name AS provider_name, p.phone AS provider_phone,
+                    p.latitude AS provider_home_lat, p.longitude AS provider_home_lng
              FROM bookings b
              INNER JOIN categories c ON c.id = b.category_id
              LEFT JOIN providers p ON p.id = b.provider_id
@@ -207,42 +347,35 @@ class Booking {
         $itemStmt->bind_param("i", $bookingId);
         $itemStmt->execute();
         $booking['items'] = $itemStmt->get_result()->fetch_all(MYSQLI_ASSOC);
+
+        $revStmt = $this->db->prepare("SELECT rating, comment FROM provider_reviews WHERE booking_id = ? LIMIT 1");
+        $revStmt->bind_param("i", $bookingId);
+        $revStmt->execute();
+        $booking['review'] = $revStmt->get_result()->fetch_assoc() ?: null;
+
         return $booking;
     }
 
     public function submitReviewAndPay(int $bookingId, int $customerId, int $rating, ?string $comment, string $paymentMethod): bool {
-        $this->db->begin_transaction();
         try {
-            $stmt = $this->db->prepare("SELECT provider_id, total_amount FROM bookings WHERE id = ? AND customer_id = ? LIMIT 1");
+            $stmt = $this->db->prepare("SELECT provider_id, status FROM bookings WHERE id = ? AND customer_id = ? LIMIT 1");
             $stmt->bind_param("ii", $bookingId, $customerId);
             $stmt->execute();
             $b = $stmt->get_result()->fetch_assoc();
-            if (!$b) {
-                throw new RuntimeException('Booking not found');
+            if (!$b || ($b['status'] ?? '') !== 'completed' || empty($b['provider_id'])) {
+                return false;
             }
 
-            $upd = $this->db->prepare("UPDATE bookings SET payment_status = 'paid', payment_method = ?, status = 'completed', completed_at = COALESCE(completed_at, NOW()) WHERE id = ?");
-            $upd->bind_param("si", $paymentMethod, $bookingId);
-            $upd->execute();
-
-            if (!empty($b['provider_id'])) {
-                $providerId = (int) $b['provider_id'];
-                $rev = $this->db->prepare("INSERT IGNORE INTO provider_reviews (booking_id, customer_id, provider_id, rating, comment) VALUES (?, ?, ?, ?, ?)");
-                $rev->bind_param("iiiis", $bookingId, $customerId, $providerId, $rating, $comment);
-                $rev->execute();
-
-                $gross = (float) $b['total_amount'];
-                $fee = round($gross * 0.15, 2);
-                $earning = round($gross - $fee, 2);
-                $led = $this->db->prepare("INSERT IGNORE INTO commission_ledger (booking_id, provider_id, gross_amount, platform_fee, provider_earning) VALUES (?, ?, ?, ?, ?)");
-                $led->bind_param("iiddd", $bookingId, $providerId, $gross, $fee, $earning);
-                $led->execute();
-            }
-
-            $this->db->commit();
+            $providerId = (int) $b['provider_id'];
+            $rev = $this->db->prepare(
+                "INSERT INTO provider_reviews (booking_id, customer_id, provider_id, rating, comment)
+                 VALUES (?, ?, ?, ?, ?)
+                 ON DUPLICATE KEY UPDATE rating = VALUES(rating), comment = VALUES(comment)"
+            );
+            $rev->bind_param("iiiis", $bookingId, $customerId, $providerId, $rating, $comment);
+            $rev->execute();
             return true;
         } catch (Throwable $e) {
-            $this->db->rollback();
             return false;
         }
     }

@@ -60,6 +60,9 @@ switch ($action) {
     case 'catalog-banners':
         $catalogCtrl->listBanners();
         break;
+    case 'booking-available-slots':
+        $bookingCtrl->availableSlots();
+        break;
     case 'booking-create':
         $bookingCtrl->create($input);
         break;
@@ -72,6 +75,23 @@ switch ($action) {
     case 'booking-pay-review':
         $bookingCtrl->payAndReview($input);
         break;
+    case 'media':
+        $file = ltrim(str_replace('\\', '/', (string) ($_GET['file'] ?? '')), '/');
+        if (!preg_match('#^(assets|uploads)/[A-Za-z0-9_./-]+$#', $file) || str_contains($file, '..')) {
+            http_response_code(400);
+            exit;
+        }
+        $baseDir = realpath(__DIR__ . '/../..');
+        $fullPath = $baseDir ? realpath($baseDir . '/' . $file) : false;
+        if (!$fullPath || !$baseDir || !str_starts_with($fullPath, $baseDir) || !is_file($fullPath)) {
+            http_response_code(404);
+            exit;
+        }
+        $mime = mime_content_type($fullPath) ?: 'application/octet-stream';
+        header('Content-Type: ' . $mime);
+        header('Cache-Control: public, max-age=86400');
+        readfile($fullPath);
+        exit;
     default:
         Response::error('Unknown action: ' . $action, null, 404);
 }

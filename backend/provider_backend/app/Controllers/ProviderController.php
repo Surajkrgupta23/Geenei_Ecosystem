@@ -425,4 +425,140 @@ class ProviderController {
             'unread_count' => $unreadCount,
         ]);
     }
+
+    /**
+     * GET ?action=provider-bookings
+     * Returns bookings assigned to the authenticated service provider.
+     */
+    public function getAssignedBookings(): void {
+        $provider = $this->authenticate();
+        if (!$provider) {
+            Response::unauthorized('Invalid or missing authentication session. Please log in.');
+            return;
+        }
+
+        $providerId = (int)$provider['id'];
+        $db = Database::getConnection();
+
+        $stmt = $db->prepare("
+            SELECT
+                b.id,
+                b.booking_code,
+                b.status,
+                b.scheduled_date,
+                b.slot_hour,
+                b.service_address,
+                b.latitude,
+                b.longitude,
+                b.subtotal,
+                b.tax_amount,
+                b.total_amount,
+                b.payment_method,
+                b.payment_status,
+                b.started_at,
+                b.completed_at,
+                b.created_at,
+                c.name AS customer_name,
+                c.phone AS customer_phone,
+                sc.name AS category_name
+            FROM bookings b
+            LEFT JOIN customers c ON c.id = b.customer_id
+            LEFT JOIN categories sc ON sc.id = b.category_id
+            WHERE b.provider_id = ?
+            ORDER BY FIELD(b.status, 'assigned', 'accepted', 'on_the_way', 'arrived', 'in_progress', 'completed', 'cancelled'), b.created_at DESC
+            LIMIT 100
+        ");
+        $stmt->bind_param('i', $providerId);
+        $stmt->execute();
+        $bookings = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+
+        $itemStmt = $db->prepare("SELECT service_name_snapshot, quantity, line_total FROM booking_items WHERE booking_id = ?");
+        foreach ($bookings as &$bk) {
+            $bId = (int)$bk['id'];
+            $itemStmt->bind_param('i', $bId);
+            $itemStmt->execute();
+            $bk['items'] = $itemStmt->get_result()->fetch_all(MYSQLI_ASSOC);
+        }
+
+        Response::success('Assigned bookings loaded', ['bookings' => $bookings]);
+    }
+
+    /**
+     * POST ?action=provider-booking-action
+     * Transitions a booking through: assigned -> accepted -> on_the_way -> arrived -> in_progress (OTP) -> completed (or rejected/cancelled).
+     */
+    public function updateBookingAction(array $input): void {
+        $provider = $this->authenticate();
+        if (!$provider) {
+            Response::unauthorized('Invalid or missing authentication session. Please log in.');
+            return;
+        }
+
+        $providerId = (int)$provider['id'];
+        $bookingId  = (int)($input['booking_id'] ?? 0);
+        $actionType = trim($input['action_type'] ?? '');
+        $otp        = trim($input['otp'] ?? '');
+
+        if ($bookingId <= 0 || $actionType === '') {
+            Response::error('Booking ID and action_type are required.', null, 422);
+            return;
+        }
+
+        $db = Database::getConnection();
+        $stmt = $db->prepare("SELECT id, status, start_otp FROM bookings WHERE id = ? AND provider_id = ? LIMIT 1");
+        $stmt->bind_param('ii', $bookingId, $providerId);
+        $stmt->execute();
+        $booking = $stmt->get_result()->fetch_assoc();
+
+        if (!$booking) {
+            Response::error('Booking not found or not assigned to you.', null, 404);
+            return;
+        }
+
+        $currentStatus = $booking['status'];
+        $transitions = [
+            'accept'      => ['from' => 'assigned',    'to' => 'accepted'],
+            'reject'      => ['from' => 'assigned',    'to' => 'cancelled'],
+            'on_the_way'  => ['from' => 'accepted',    'to' => 'on_the_way'],
+            'arrived'     => ['from' => 'on_the_way',  'to' => 'arrived'],
+            'start_job'   => ['from' => 'arrived',     'to' => 'in_progress'],
+            'complete'    => ['from' => 'in_progress', 'to' => 'completed'],
+        ];
+
+        if (!isset($transitions[$actionType])) {
+            Response::error('Invalid action_type.', null, 422);
+            return;
+        }
+
+        $rule = $transitions[$actionType];
+        if ($currentStatus !== $rule['from']) {
+            Response::error("Cannot perform '{$actionType}' from status '{$currentStatus}'.", null, 422);
+            return;
+        }
+
+        if ($actionType === 'start_job') {
+            if ($otp === '' || $otp !== (string)$booking['start_otp']) {
+                Response::error('गलत OTP! कृपया ग्राहक से सही 4-अंकीय OTP पूछें।', null, 422);
+                return;
+            }
+        }
+
+        $newStatus = $rule['to'];
+        if ($actionType === 'start_job') {
+            $upd = $db->prepare("UPDATE bookings SET status = ?, started_at = NOW() WHERE id = ? AND provider_id = ?");
+            $upd->bind_param('sii', $newStatus, $bookingId, $providerId);
+        } elseif ($actionType === 'complete') {
+            $upd = $db->prepare("UPDATE bookings SET status = ?, completed_at = NOW() WHERE id = ? AND provider_id = ?");
+            $upd->bind_param('sii', $newStatus, $bookingId, $providerId);
+        } else {
+            $upd = $db->prepare("UPDATE bookings SET status = ? WHERE id = ? AND provider_id = ?");
+            $upd->bind_param('sii', $newStatus, $bookingId, $providerId);
+        }
+
+        if ($upd->execute()) {
+            Response::success('Booking status updated', ['status' => $newStatus]);
+        } else {
+            Response::error('Failed to update booking status.', null, 500);
+        }
+    }
 }

@@ -49,7 +49,7 @@ if ($action === 'list') {
 
     if ($search !== '') {
         $like = '%' . $search . '%';
-        $where[] = '(b.booking_code LIKE ? OR c.full_name LIKE ? OR c.mobile_number LIKE ? OR sp.full_name LIKE ?)';
+        $where[] = '(b.booking_code LIKE ? OR c.name LIKE ? OR c.phone LIKE ? OR sp.name LIKE ?)';
         $params[] = $like;
         $params[] = $like;
         $params[] = $like;
@@ -70,15 +70,15 @@ if ($action === 'list') {
             b.payment_method,
             b.payment_status,
             b.created_at,
-            c.full_name AS customer_name,
-            c.mobile_number AS customer_phone,
-            sp.full_name AS provider_name,
+            c.name AS customer_name,
+            c.phone AS customer_phone,
+            sp.name AS provider_name,
             sp.phone AS provider_phone,
             sc.name AS category_name
         FROM bookings b
         LEFT JOIN customers c ON c.id = b.customer_id
-        LEFT JOIN service_providers sp ON sp.id = b.provider_id
-        LEFT JOIN service_categories sc ON sc.id = b.category_id
+        LEFT JOIN providers sp ON sp.id = b.provider_id
+        LEFT JOIN categories sc ON sc.id = b.category_id
         {$whereSql}
         ORDER BY b.created_at DESC
         LIMIT 200
@@ -129,15 +129,15 @@ if ($action === 'detail') {
     $stmt = $db->prepare("
         SELECT
             b.*,
-            c.full_name AS customer_name,
-            c.mobile_number AS customer_phone,
-            sp.full_name AS provider_name,
+            c.name AS customer_name,
+            c.phone AS customer_phone,
+            sp.name AS provider_name,
             sp.phone AS provider_phone,
             sc.name AS category_name
         FROM bookings b
         LEFT JOIN customers c ON c.id = b.customer_id
-        LEFT JOIN service_providers sp ON sp.id = b.provider_id
-        LEFT JOIN service_categories sc ON sc.id = b.category_id
+        LEFT JOIN providers sp ON sp.id = b.provider_id
+        LEFT JOIN categories sc ON sc.id = b.category_id
         WHERE b.id = ?
         LIMIT 1
     ");

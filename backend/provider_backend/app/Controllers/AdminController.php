@@ -265,6 +265,25 @@ class AdminController {
         ]);
     }
 
+    private function handleCategoryImageUpload(): ?string {
+        if (empty($_FILES['image']['name']) || $_FILES['image']['error'] !== UPLOAD_ERR_OK) {
+            return null;
+        }
+        $ext = strtolower(pathinfo($_FILES['image']['name'], PATHINFO_EXTENSION));
+        if (!in_array($ext, ['jpg', 'jpeg', 'png', 'webp'], true)) {
+            throw new InvalidArgumentException('Only JPG, PNG, and WEBP images are allowed.');
+        }
+        $uploadDir = __DIR__ . '/../../../assets/categories';
+        if (!is_dir($uploadDir)) {
+            mkdir($uploadDir, 0775, true);
+        }
+        $filename = 'cat_' . time() . '_' . bin2hex(random_bytes(4)) . '.' . $ext;
+        if (!move_uploaded_file($_FILES['image']['tmp_name'], $uploadDir . '/' . $filename)) {
+            throw new RuntimeException('Failed to upload category image.');
+        }
+        return 'assets/categories/' . $filename;
+    }
+
     /**
      * Add new category by Admin
      * POST /api?action=admin-add-category
@@ -280,16 +299,70 @@ class AdminController {
         }
 
         try {
-            $newId = $this->categoryModel->create($name, $icon, $description);
+            $imageUrl = $this->handleCategoryImageUpload();
+            $newId = $this->categoryModel->create($name, $icon, $description, $imageUrl);
             Response::success('Category created successfully', [
                 'id'          => $newId,
                 'name'        => $name,
                 'icon'        => $icon,
+                'image_url'   => $imageUrl,
                 'description' => $description
             ], 201);
         } catch (Throwable $e) {
             Response::error('Failed to create category: ' . $e->getMessage(), null, 400);
         }
+    }
+
+    /**
+     * Update category image by Admin
+     * POST /api?action=admin-update-category-image
+     */
+    public function updateCategoryImage(array $input): void {
+        $id = (int)($input['id'] ?? 0);
+        if ($id <= 0) {
+            Response::error('Invalid Category ID', null, 400);
+            return;
+        }
+        try {
+            $imageUrl = $this->handleCategoryImageUpload();
+            if (!$imageUrl) {
+                Response::error('Please choose an image file.', null, 422);
+                return;
+            }
+            $this->categoryModel->updateImage($id, $imageUrl);
+            Response::success('Category image updated', ['id' => $id, 'image_url' => $imageUrl]);
+        } catch (Throwable $e) {
+            Response::error('Failed to update image: ' . $e->getMessage(), null, 400);
+        }
+    }
+
+    /**
+     * Update category icon by Admin
+     * POST /api?action=admin-update-category-icon
+     */
+    public function updateCategoryIcon(array $input): void {
+        $id = (int)($input['id'] ?? 0);
+        $icon = trim($input['icon'] ?? '');
+        if ($id <= 0 || $icon === '') {
+            Response::error('Category ID and icon are required.', null, 422);
+            return;
+        }
+        $this->categoryModel->updateIcon($id, $icon);
+        Response::success('Category icon updated', ['id' => $id, 'icon' => $icon]);
+    }
+
+    /**
+     * Toggle category status by Admin
+     * POST /api?action=admin-toggle-category
+     */
+    public function toggleCategoryStatus(array $input): void {
+        $id = (int)($input['id'] ?? 0);
+        if ($id <= 0) {
+            Response::error('Invalid Category ID', null, 400);
+            return;
+        }
+        $this->categoryModel->toggleStatus($id);
+        Response::success('Category status updated', ['id' => $id]);
     }
 
     /**
@@ -303,8 +376,12 @@ class AdminController {
             return;
         }
 
-        $this->categoryModel->delete($id);
-        Response::success('Category deleted successfully', ['id' => $id]);
+        try {
+            $this->categoryModel->delete($id);
+            Response::success('Category deleted successfully', ['id' => $id]);
+        } catch (Throwable $e) {
+            Response::error('Is category ke andar services ya bookings maujood hain, isliye delete nahi ho sakti. Aap ise Inactive kar sakte hain.', null, 409);
+        }
     }
 
     /**
@@ -398,7 +475,7 @@ class AdminController {
                 Response::error('Only JPG, PNG, and WEBP images are allowed.', null, 422);
                 return;
             }
-            $uploadDir = __DIR__ . '/../../uploads/services';
+            $uploadDir = __DIR__ . '/../../../uploads/services';
             if (!is_dir($uploadDir)) {
                 mkdir($uploadDir, 0775, true);
             }
@@ -411,6 +488,41 @@ class AdminController {
             $imageUrl = 'uploads/services/' . $filename;
         }
 
+        // Handle dynamic extra gallery images
+        $galleryImages = [];
+        if (!empty($input['existing_extra_images'])) {
+            $decoded = json_decode((string) $input['existing_extra_images'], true);
+            if (is_array($decoded)) {
+                foreach ($decoded as $path) {
+                    if (is_string($path) && trim($path) !== '') {
+                        $galleryImages[] = trim($path);
+                    }
+                }
+            }
+        }
+        if (!empty($_FILES['extra_images']['name']) && is_array($_FILES['extra_images']['name'])) {
+            $uploadDir = __DIR__ . '/../../../uploads/services';
+            if (!is_dir($uploadDir)) {
+                mkdir($uploadDir, 0775, true);
+            }
+            $allowed = ['jpg', 'jpeg', 'png', 'webp'];
+            foreach ($_FILES['extra_images']['name'] as $idx => $origName) {
+                if (empty($origName) || ($_FILES['extra_images']['error'][$idx] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
+                    continue;
+                }
+                $ext = strtolower(pathinfo($origName, PATHINFO_EXTENSION));
+                if (!in_array($ext, $allowed, true)) {
+                    continue;
+                }
+                $filename = 'srv_extra_' . time() . '_' . bin2hex(random_bytes(4)) . '.' . $ext;
+                if (move_uploaded_file($_FILES['extra_images']['tmp_name'][$idx], $uploadDir . '/' . $filename)) {
+                    $galleryImages[] = 'uploads/services/' . $filename;
+                }
+            }
+        }
+
+        $metadataJson = json_encode(['gallery_images' => array_values(array_unique($galleryImages))]);
+
         $actorId = $this->resolveAdminActorId($input);
         $payload = [
             'category_id'      => $categoryId,
@@ -422,6 +534,7 @@ class AdminController {
             'tax_percentage'   => (float) ($input['tax_percentage'] ?? 0),
             'duration_minutes' => $input['duration_minutes'] ?? null,
             'display_order'    => (int) ($input['display_order'] ?? 0),
+            'metadata_json'    => $metadataJson,
             'is_active'        => isset($input['is_active']) ? (int) $input['is_active'] : 1,
         ];
 

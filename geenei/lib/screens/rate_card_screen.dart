@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import '../core/app_config.dart';
 import '../services/api_service.dart';
-import 'booking_tracking_screen.dart';
+import 'service_booking_screen.dart';
 
 class RateCardScreen extends StatefulWidget {
   final Map<String, dynamic> customer;
@@ -21,11 +21,7 @@ class RateCardScreen extends StatefulWidget {
 
 class _RateCardScreenState extends State<RateCardScreen> {
   List<dynamic> _services = [];
-  final Map<int, int> _cart = {};
   bool _loading = true;
-  bool _submitting = false;
-  DateTime _selectedDate = DateTime.now().add(const Duration(days: 1));
-  int _selectedHour = 10;
 
   @override
   void initState() {
@@ -45,206 +41,146 @@ class _RateCardScreenState extends State<RateCardScreen> {
     }
   }
 
-  double get _cartTotal {
-    double sum = 0;
-    for (final s in _services) {
-      final id = int.parse('${s['id']}');
-      final qty = _cart[id] ?? 0;
-      if (qty > 0) {
-        sum += double.parse('${s['base_price']}') * qty;
-      }
-    }
-    return sum;
-  }
-
-  Future<void> _confirmBooking() async {
-    if (_cart.isEmpty) return;
-    setState(() => _submitting = true);
-    try {
-      final items = _cart.entries
-          .where((e) => e.value > 0)
-          .map((e) => {'service_id': e.key, 'quantity': e.value})
-          .toList();
-
-      final dateStr =
-          '${_selectedDate.year}-${_selectedDate.month.toString().padLeft(2, '0')}-${_selectedDate.day.toString().padLeft(2, '0')}';
-
-      final res = await ApiService.post('booking-create', {
-        'customer_id': widget.customer['id'],
-        'category_id': widget.category['id'],
-        'scheduled_date': dateStr,
-        'slot_hour': _selectedHour,
-        'service_address': widget.address,
-        'latitude': widget.customer['latitude'] ?? 28.6139,
-        'longitude': widget.customer['longitude'] ?? 77.2090,
-        'payment_method': 'cash',
-        'items': items,
-      });
-
-      if (res['success'] == true && mounted) {
-        final bookingId = int.parse('${res['data']['booking_id']}');
-        Navigator.pushReplacement(
-          context,
-          MaterialPageRoute(
-            builder: (_) => BookingTrackingScreen(
-              bookingId: bookingId,
-              customerId: int.parse('${widget.customer['id']}'),
-            ),
-          ),
-        );
-      } else if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(res['message'] ?? 'Booking failed')),
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _submitting = false);
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text('${widget.category['name']} Rate Card')),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator())
-          : Column(
-              children: [
-                Expanded(
-                  child: ListView.builder(
-                    padding: const EdgeInsets.all(16),
-                    itemCount: _services.length,
-                    itemBuilder: (ctx, i) {
-                      final s = _services[i];
-                      final id = int.parse('${s['id']}');
-                      final qty = _cart[id] ?? 0;
-                      final imgUrl = s['image_url'] != null && '${s['image_url']}'.isNotEmpty
-                          ? '${AppConfig.imageBaseUrl}${s['image_url']}'
-                          : null;
+      appBar: AppBar(title: Text('${widget.category['name']} Services')),
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          Image.asset('assets/images/register_bg.webp', fit: BoxFit.cover),
+          Container(color: Colors.white.withValues(alpha: 0.84)),
+          _loading
+              ? const Center(child: CircularProgressIndicator(color: AppConfig.primaryColor))
+              : _services.isEmpty
+                  ? const Center(child: Text('इस श्रेणी में अभी कोई सेवा उपलब्ध नहीं है।'))
+                  : RefreshIndicator(
+                      onRefresh: _loadServices,
+                      child: ListView.builder(
+                        padding: const EdgeInsets.all(16),
+                        itemCount: _services.length,
+                        itemBuilder: (ctx, i) {
+                          final s = _services[i];
+                          final imgUrl = s['image_url'] != null && '${s['image_url']}'.trim().isNotEmpty
+                              ? AppConfig.resolveImageUrl('${s['image_url']}')
+                              : null;
+                          final desc = '${s['description'] ?? ''}'.trim();
+                          final price = double.tryParse('${s['base_price'] ?? 0}') ?? 0.0;
 
-                      return Card(
-                        margin: const EdgeInsets.only(bottom: 12),
-                        child: Padding(
-                          padding: const EdgeInsets.all(12),
-                          child: Row(
-                            children: [
-                              ClipRRect(
-                                borderRadius: BorderRadius.circular(10),
-                                child: imgUrl != null
-                                    ? Image.network(imgUrl, width: 68, height: 68, fit: BoxFit.cover)
-                                    : Container(
-                                        width: 68,
-                                        height: 68,
-                                        color: Colors.orange.shade50,
-                                        child: const Icon(Icons.build_rounded, color: AppConfig.primaryColor),
-                                      ),
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
+                          return Padding(
+                            padding: const EdgeInsets.only(bottom: 12),
+                            child: InkWell(
+                              onTap: () {
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (_) => ServiceBookingScreen(
+                                      customer: widget.customer,
+                                      service: s,
+                                      initialAddress: widget.address,
+                                    ),
+                                  ),
+                                );
+                              },
+                              borderRadius: BorderRadius.circular(18),
+                              child: Container(
+                                padding: const EdgeInsets.all(12),
+                                decoration: BoxDecoration(
+                                  color: Colors.white,
+                                  borderRadius: BorderRadius.circular(18),
+                                  border: Border.all(color: Colors.grey.shade200),
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: Colors.black.withValues(alpha: 0.06),
+                                      blurRadius: 12,
+                                      offset: const Offset(0, 4),
+                                    ),
+                                  ],
+                                ),
+                                child: Row(
                                   children: [
-                                    Text(s['name'] ?? '', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
-                                    const SizedBox(height: 4),
-                                    Text('₹${s['base_price']} • ${s['duration_minutes'] ?? 45} mins',
-                                        style: const TextStyle(color: AppConfig.primaryColor, fontWeight: FontWeight.w600)),
+                                    ClipRRect(
+                                      borderRadius: BorderRadius.circular(14),
+                                      child: imgUrl != null
+                                          ? Image.network(imgUrl, width: 78, height: 78, fit: BoxFit.cover)
+                                          : Container(
+                                              width: 78,
+                                              height: 78,
+                                              color: AppConfig.softOrange,
+                                              child: const Icon(Icons.home_repair_service_rounded,
+                                                  color: AppConfig.primaryColor, size: 32),
+                                            ),
+                                    ),
+                                    const SizedBox(width: 14),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            '${s['name'] ?? ''}',
+                                            maxLines: 2,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: const TextStyle(
+                                              fontWeight: FontWeight.bold,
+                                              fontSize: 14.5,
+                                              color: AppConfig.darkColor,
+                                            ),
+                                          ),
+                                          if (desc.isNotEmpty) ...[
+                                            const SizedBox(height: 3),
+                                            Text(
+                                              desc,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: const TextStyle(fontSize: 11.5, color: Colors.black54),
+                                            ),
+                                          ],
+                                          const SizedBox(height: 8),
+                                          Row(
+                                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                            children: [
+                                              Text(
+                                                '₹${price.toStringAsFixed(0)} • ${s['duration_minutes'] ?? 45} mins',
+                                                style: const TextStyle(
+                                                  color: AppConfig.primaryColor,
+                                                  fontWeight: FontWeight.w800,
+                                                  fontSize: 13.5,
+                                                ),
+                                              ),
+                                              Container(
+                                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                                decoration: BoxDecoration(
+                                                  color: AppConfig.softOrange,
+                                                  borderRadius: BorderRadius.circular(10),
+                                                ),
+                                                child: const Row(
+                                                  children: [
+                                                    Text('चुनें',
+                                                        style: TextStyle(
+                                                            fontSize: 11,
+                                                            fontWeight: FontWeight.bold,
+                                                            color: AppConfig.primaryColor)),
+                                                    SizedBox(width: 2),
+                                                    Icon(Icons.arrow_forward_rounded,
+                                                        size: 13, color: AppConfig.primaryColor),
+                                                  ],
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ],
+                                      ),
+                                    ),
                                   ],
                                 ),
                               ),
-                              qty == 0
-                                  ? OutlinedButton(
-                                      onPressed: () => setState(() => _cart[id] = 1),
-                                      child: const Text('Add'),
-                                    )
-                                  : Row(
-                                      children: [
-                                        IconButton(
-                                          icon: const Icon(Icons.remove_circle_outline),
-                                          onPressed: () => setState(() {
-                                            if (qty <= 1) {
-                                              _cart.remove(id);
-                                            } else {
-                                              _cart[id] = qty - 1;
-                                            }
-                                          }),
-                                        ),
-                                        Text('$qty', style: const TextStyle(fontWeight: FontWeight.bold)),
-                                        IconButton(
-                                          icon: const Icon(Icons.add_circle_outline),
-                                          onPressed: () => setState(() => _cart[id] = qty + 1),
-                                        ),
-                                      ],
-                                    ),
-                            ],
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-                ),
-                if (_cart.isNotEmpty)
-                  Container(
-                    padding: const EdgeInsets.all(16),
-                    decoration: const BoxDecoration(
-                      color: Colors.white,
-                      boxShadow: [BoxShadow(color: Colors.black12, blurRadius: 8, offset: Offset(0, -2))],
+                            ),
+                          );
+                        },
+                      ),
                     ),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Row(
-                          children: [
-                            Expanded(
-                              child: OutlinedButton.icon(
-                                icon: const Icon(Icons.calendar_today, size: 16),
-                                label: Text('${_selectedDate.day}/${_selectedDate.month}/${_selectedDate.year}'),
-                                onPressed: () async {
-                                  final picked = await showDatePicker(
-                                    context: context,
-                                    initialDate: _selectedDate,
-                                    firstDate: DateTime.now(),
-                                    lastDate: DateTime.now().add(const Duration(days: 14)),
-                                  );
-                                  if (picked != null) setState(() => _selectedDate = picked);
-                                },
-                              ),
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: DropdownButtonFormField<int>(
-                                value: _selectedHour,
-                                decoration: const InputDecoration(
-                                  contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                                  border: OutlineInputBorder(),
-                                ),
-                                items: [9, 10, 11, 12, 14, 15, 16, 17, 18]
-                                    .map((h) => DropdownMenuItem(value: h, child: Text('$h:00')))
-                                    .toList(),
-                                onChanged: (v) => setState(() => _selectedHour = v ?? 10),
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 12),
-                        SizedBox(
-                          width: double.infinity,
-                          child: ElevatedButton(
-                            onPressed: _submitting ? null : _confirmBooking,
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: AppConfig.primaryColor,
-                              foregroundColor: Colors.white,
-                              padding: const EdgeInsets.symmetric(vertical: 14),
-                            ),
-                            child: Text(_submitting
-                                ? 'Confirming...'
-                                : 'Confirm Booking • ₹${_cartTotal.toStringAsFixed(2)}'),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-              ],
-            ),
+        ],
+      ),
     );
   }
 }

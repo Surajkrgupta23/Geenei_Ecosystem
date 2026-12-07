@@ -96,9 +96,18 @@ require __DIR__ . '/includes/header.php';
             </div>
 
             <div class="modal-group">
-                <label for="srv-image">Service Image (JPG, PNG, WEBP)</label>
-                <input type="file" id="srv-image" class="modal-input" accept=".jpg,.jpeg,.png,.webp">
+                <label for="srv-image">Main Service Image (JPG, PNG, WEBP — Auto-resized to frame)</label>
+                <input type="file" id="srv-image" class="modal-input" accept=".jpg,.jpeg,.png,.webp" onchange="previewMainImage(this)">
                 <div id="srv-image-preview" style="margin-top:8px;"></div>
+            </div>
+
+            <div class="modal-group">
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+                    <label style="margin:0;">Extra Gallery Images (Dynamic — jitni chahein add karein)</label>
+                    <button type="button" onclick="document.getElementById('srv-extra-picker').click()" style="padding:4px 10px;font-size:12px;font-weight:600;background:#FFF0E6;color:#FF5E00;border:1px solid #FF5E00;border-radius:6px;cursor:pointer;">+ Add Extra Image</button>
+                </div>
+                <input type="file" id="srv-extra-picker" accept=".jpg,.jpeg,.png,.webp" multiple style="display:none;" onchange="addExtraImages(this)">
+                <div id="srv-extra-preview" style="display:flex;flex-wrap:wrap;gap:10px;margin-top:6px;"></div>
             </div>
 
             <div class="modal-group">
@@ -253,10 +262,89 @@ require __DIR__ . '/includes/header.php';
         document.getElementById('srv-reason').value = '';
         document.getElementById('srv-reason-group').style.display = 'block';
         document.getElementById('srv-image-preview').innerHTML = s.image_url
-            ? `<img src="../${s.image_url}" style="height:60px;border-radius:8px;border:1px solid #e2e8f0;">`
+            ? `<img src="../${s.image_url}" style="width:140px;height:105px;object-fit:cover;border-radius:8px;border:1px solid #e2e8f0;">`
             : '';
+
+        existingExtraImages = [];
+        newExtraFiles = [];
+        if (s.metadata_json) {
+            try {
+                const meta = typeof s.metadata_json === 'string' ? JSON.parse(s.metadata_json) : s.metadata_json;
+                if (Array.isArray(meta.gallery_images)) existingExtraImages = meta.gallery_images;
+            } catch (_) {}
+        }
+        renderExtraImages();
+
         document.getElementById('service-modal-title').innerText = '✏️ Edit Service';
         document.getElementById('service-modal').classList.add('active');
+    }
+
+    let existingExtraImages = [];
+    let newExtraFiles = [];
+
+    function previewMainImage(input) {
+        const box = document.getElementById('srv-image-preview');
+        if (input.files && input.files[0]) {
+            const url = URL.createObjectURL(input.files[0]);
+            box.innerHTML = `<img src="${url}" style="width:140px;height:105px;object-fit:cover;border-radius:8px;border:1px solid #e2e8f0;">`;
+        }
+    }
+
+    function addExtraImages(input) {
+        if (!input.files) return;
+        for (const f of input.files) {
+            newExtraFiles.push(f);
+        }
+        input.value = '';
+        renderExtraImages();
+    }
+
+    function removeExistingExtra(idx) {
+        existingExtraImages.splice(idx, 1);
+        renderExtraImages();
+    }
+
+    function removeNewExtra(idx) {
+        newExtraFiles.splice(idx, 1);
+        renderExtraImages();
+    }
+
+    function renderExtraImages() {
+        const box = document.getElementById('srv-extra-preview');
+        const existingHtml = existingExtraImages.map((path, i) => `
+            <div style="position:relative;width:96px;height:72px;">
+                <img src="../${path}" style="width:96px;height:72px;object-fit:cover;border-radius:8px;border:1px solid #e2e8f0;">
+                <button type="button" onclick="removeExistingExtra(${i})" style="position:absolute;top:-6px;right:-6px;width:20px;height:20px;border-radius:50%;background:#EF4444;color:#fff;border:none;font-size:12px;cursor:pointer;line-height:1;">&times;</button>
+            </div>
+        `).join('');
+        const newHtml = newExtraFiles.map((file, i) => `
+            <div style="position:relative;width:96px;height:72px;">
+                <img src="${URL.createObjectURL(file)}" style="width:96px;height:72px;object-fit:cover;border-radius:8px;border:1px solid #FF5E00;">
+                <button type="button" onclick="removeNewExtra(${i})" style="position:absolute;top:-6px;right:-6px;width:20px;height:20px;border-radius:50%;background:#EF4444;color:#fff;border:none;font-size:12px;cursor:pointer;line-height:1;">&times;</button>
+            </div>
+        `).join('');
+        box.innerHTML = existingHtml + newHtml || '<span style="font-size:12px;color:#94A3B8;">No extra images added.</span>';
+    }
+
+    function resizeImageToFrame(file, maxW = 800, maxH = 600) {
+        return new Promise((resolve) => {
+            const img = new Image();
+            img.onload = () => {
+                let w = img.width, h = img.height;
+                const ratio = Math.min(maxW / w, maxH / h, 1);
+                w = Math.round(w * ratio);
+                h = Math.round(h * ratio);
+                const canvas = document.createElement('canvas');
+                canvas.width = w;
+                canvas.height = h;
+                canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+                canvas.toBlob((blob) => {
+                    resolve(blob ? new File([blob], file.name.replace(/\.\w+$/, '.jpg'), { type: 'image/jpeg' }) : file);
+                }, 'image/jpeg', 0.85);
+            };
+            img.onerror = () => resolve(file);
+            img.src = URL.createObjectURL(file);
+        });
     }
 
     async function submitService(e) {
@@ -279,7 +367,13 @@ require __DIR__ . '/includes/header.php';
         fd.append('reason', document.getElementById('srv-reason').value);
 
         const imgFile = document.getElementById('srv-image').files[0];
-        if (imgFile) fd.append('image', imgFile);
+        if (imgFile) {
+            fd.append('image', await resizeImageToFrame(imgFile));
+        }
+        fd.append('existing_extra_images', JSON.stringify(existingExtraImages));
+        for (const ef of newExtraFiles) {
+            fd.append('extra_images[]', await resizeImageToFrame(ef));
+        }
 
         try {
             const res = await fetch(`${API_URL}?action=admin-save-service`, {

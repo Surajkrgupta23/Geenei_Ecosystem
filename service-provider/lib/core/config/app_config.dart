@@ -15,17 +15,6 @@ class AppConfig {
   static const String localBaseUrl = '${localBackendRoot}provider_backend/api/index.php';
 
   static String get backendRoot {
-    if (kIsWeb) {
-      final host = Uri.base.host;
-      final origin = Uri.base.origin;
-      if (host == 'localhost' ||
-          host == '127.0.0.1' ||
-          host.startsWith('192.168.') ||
-          host.startsWith('10.') ||
-          host.startsWith('172.')) {
-        return '$origin/CP-APPP/service-provider/backend';
-      }
-    }
     return liveBackendRoot.endsWith('/')
         ? liveBackendRoot.substring(0, liveBackendRoot.length - 1)
         : liveBackendRoot;
@@ -37,17 +26,6 @@ class AppConfig {
       return remoteOverride;
     }
 
-    if (kIsWeb) {
-      final host = Uri.base.host;
-      final origin = Uri.base.origin;
-      if (host == 'localhost' ||
-          host == '127.0.0.1' ||
-          host.startsWith('192.168.') ||
-          host.startsWith('10.') ||
-          host.startsWith('172.')) {
-        return '$origin/CP-APPP/service-provider/backend/provider_backend/api/index.php';
-      }
-    }
     return liveBaseUrl;
   }
 

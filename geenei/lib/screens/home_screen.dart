@@ -1,10 +1,12 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../core/app_config.dart';
 import '../services/api_service.dart';
 import 'rate_card_screen.dart';
+import 'service_booking_screen.dart';
 import 'booking_tracking_screen.dart';
 import 'location_picker_screen.dart';
 import 'login_screen.dart';
@@ -17,17 +19,20 @@ class HomeScreen extends StatefulWidget {
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen> {
+class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   int _tabIndex = 0;
   List<dynamic> _categories = [];
   List<dynamic> _trendingServices = [];
+  Map<String, int> _serviceCountByCat = {};
   List<dynamic> _bookings = [];
+  String _bookingFilter = 'all';
   bool _loading = true;
   late String _address;
   String _searchQuery = '';
   final PageController _bannerCtrl = PageController();
   int _bannerIndex = 0;
   Timer? _bannerTimer;
+  late final AnimationController _iconBorderCtrl;
 
   List<dynamic> _banners = [];
 
@@ -52,6 +57,10 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
+    _iconBorderCtrl = AnimationController(
+      vsync: this,
+      duration: const Duration(seconds: 3),
+    )..repeat();
     _address = widget.customer['default_address'] ?? 'Lucknow, Uttar Pradesh';
     _loadData();
     _bannerTimer = Timer.periodic(const Duration(seconds: 4), (_) {
@@ -65,6 +74,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   void dispose() {
+    _iconBorderCtrl.dispose();
     _bannerTimer?.cancel();
     _bannerCtrl.dispose();
     super.dispose();
@@ -83,7 +93,14 @@ class _HomeScreenState extends State<HomeScreen> {
       try {
         final srvRes = await ApiService.get('catalog-services');
         if (mounted && srvRes['success'] == true) {
-          _trendingServices = (srvRes['data']?['services'] ?? []).take(8).toList();
+          final allSrv = (srvRes['data']?['services'] ?? []) as List<dynamic>;
+          final counts = <String, int>{};
+          for (final s in allSrv) {
+            final cid = '${s['category_id']}';
+            counts[cid] = (counts[cid] ?? 0) + 1;
+          }
+          _serviceCountByCat = counts;
+          _trendingServices = allSrv.take(8).toList();
         }
       } catch (_) {}
 
@@ -246,59 +263,121 @@ class _HomeScreenState extends State<HomeScreen> {
             bottom: false,
             child: _loading
                 ? const Center(child: CircularProgressIndicator(color: AppConfig.primaryColor))
-                : _tabIndex == 0
-                    ? _buildHomeTab(initial)
-                    : _tabIndex == 1
-                        ? _buildAllCategoriesTab()
-                        : _tabIndex == 2
-                            ? _buildBookingsTab()
-                            : _buildProfileTab(name, initial),
+                : AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 280),
+                    switchInCurve: Curves.easeOutCubic,
+                    switchOutCurve: Curves.easeInCubic,
+                    transitionBuilder: (child, anim) => FadeTransition(
+                      opacity: anim,
+                      child: SlideTransition(
+                        position: Tween<Offset>(
+                          begin: const Offset(0.03, 0),
+                          end: Offset.zero,
+                        ).animate(anim),
+                        child: child,
+                      ),
+                    ),
+                    child: KeyedSubtree(
+                      key: ValueKey<int>(_tabIndex),
+                      child: _tabIndex == 0
+                          ? _buildHomeTab(initial)
+                          : _tabIndex == 1
+                              ? _buildAllCategoriesTab()
+                              : _tabIndex == 2
+                                  ? _buildBookingsTab()
+                                  : _buildProfileTab(name, initial),
+                    ),
+                  ),
           ),
         ],
       ),
-      bottomNavigationBar: Container(
-        margin: const EdgeInsets.fromLTRB(16, 0, 16, 14),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(28),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.14),
-              blurRadius: 20,
-              offset: const Offset(0, 8),
-            ),
-          ],
+      bottomNavigationBar: SafeArea(
+        top: false,
+        minimum: const EdgeInsets.only(bottom: 10),
+        child: Container(
+          height: MediaQuery.sizeOf(context).width < 320 ? 48 : 56,
+          margin: const EdgeInsets.symmetric(horizontal: 14),
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: 0.96),
+            borderRadius: BorderRadius.circular(26),
+            border: Border.all(color: Colors.grey.shade200),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.14),
+                blurRadius: 18,
+                offset: const Offset(0, 6),
+              ),
+            ],
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceAround,
+            children: [
+              _buildNavItem(0, Icons.home_outlined, Icons.home_rounded, 'होम'),
+              _buildNavItem(1, Icons.grid_view_outlined, Icons.grid_view_rounded, 'सेवाएँ'),
+              _buildNavItem(2, Icons.receipt_long_outlined, Icons.receipt_long_rounded, 'बुकिंग'),
+              _buildNavItem(3, Icons.person_outline_rounded, Icons.person_rounded, 'प्रोफाइल'),
+            ],
+          ),
         ),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(28),
-          child: NavigationBar(
-            height: 66,
-            selectedIndex: _tabIndex,
-            indicatorColor: AppConfig.softOrange,
-            backgroundColor: Colors.white,
-            elevation: 0,
-            onDestinationSelected: (i) => setState(() => _tabIndex = i),
-            destinations: const [
-              NavigationDestination(
-                icon: Icon(Icons.home_outlined),
-                selectedIcon: Icon(Icons.home, color: AppConfig.primaryColor),
-                label: 'होम',
+      ),
+    );
+  }
+
+  Widget _buildNavItem(int index, IconData icon, IconData activeIcon, String label) {
+    final active = _tabIndex == index;
+    final compact = MediaQuery.sizeOf(context).width < 320;
+    return Expanded(
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => setState(() => _tabIndex = index),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeOutCubic,
+          margin: const EdgeInsets.symmetric(horizontal: 2),
+          padding: EdgeInsets.symmetric(vertical: compact ? 4 : 3),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(20),
+            gradient: active
+                ? const LinearGradient(
+                    colors: [Color(0xFFFF8A00), AppConfig.primaryColor],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  )
+                : null,
+            boxShadow: active
+                ? [
+                    BoxShadow(
+                      color: AppConfig.primaryColor.withValues(alpha: 0.30),
+                      blurRadius: 8,
+                      offset: const Offset(0, 3),
+                    ),
+                  ]
+                : null,
+          ),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                active ? activeIcon : icon,
+                size: 19,
+                color: active ? Colors.white : Colors.black54,
               ),
-              NavigationDestination(
-                icon: Icon(Icons.grid_view_outlined),
-                selectedIcon: Icon(Icons.grid_view_rounded, color: AppConfig.primaryColor),
-                label: 'सेवाएँ',
-              ),
-              NavigationDestination(
-                icon: Icon(Icons.receipt_long_outlined),
-                selectedIcon: Icon(Icons.receipt_long, color: AppConfig.primaryColor),
-                label: 'मेरी बुकिंग',
-              ),
-              NavigationDestination(
-                icon: Icon(Icons.person_outline),
-                selectedIcon: Icon(Icons.person, color: AppConfig.primaryColor),
-                label: 'प्रोफाइल',
-              ),
+              if (!compact) ...[
+                const SizedBox(height: 1),
+                Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 9.5,
+                    height: 1.1,
+                    fontWeight: active ? FontWeight.bold : FontWeight.w600,
+                    color: active ? Colors.white : Colors.black54,
+                  ),
+                ),
+              ],
             ],
           ),
         ),
@@ -308,68 +387,80 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Widget _buildHomeTab(String initial) {
     final cats = _filteredCategories;
-    return RefreshIndicator(
-      onRefresh: _loadData,
-      child: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          // Top Brand Header
-          Row(
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
+          child: Column(
             children: [
-              ClipRRect(
+              // Fixed Top Brand Header
+              Row(
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(12),
+                    child: Image.asset('assets/images/app_logo.png', width: 40, height: 40, fit: BoxFit.cover),
+                  ),
+                  const SizedBox(width: 10),
+                  const Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('Geenei',
+                            style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: AppConfig.darkColor)),
+                        Text('Manpower Service Platform',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontSize: 11, color: Colors.black54)),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.notifications_none_rounded, color: AppConfig.darkColor),
+                    onPressed: () {},
+                  ),
+                  CircleAvatar(
+                    radius: 17,
+                    backgroundColor: AppConfig.softOrange,
+                    child: Text(initial, style: const TextStyle(color: AppConfig.primaryColor, fontWeight: FontWeight.bold)),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+
+              // Fixed Location Pill
+              InkWell(
+                onTap: _editLocation,
                 borderRadius: BorderRadius.circular(12),
-                child: Image.asset('assets/images/app_logo.png', width: 40, height: 40, fit: BoxFit.cover),
-              ),
-              const SizedBox(width: 10),
-              const Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('Geenei',
-                        style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: AppConfig.darkColor)),
-                    Text('Manpower Service Platform', style: TextStyle(fontSize: 11, color: Colors.black54)),
-                  ],
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: Colors.grey.shade200),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.location_on, color: AppConfig.primaryColor, size: 18),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(_address,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
+                      ),
+                      const Icon(Icons.keyboard_arrow_down, color: Colors.black54, size: 20),
+                    ],
+                  ),
                 ),
-              ),
-              IconButton(
-                icon: const Icon(Icons.notifications_none_rounded, color: AppConfig.darkColor),
-                onPressed: () {},
-              ),
-              CircleAvatar(
-                radius: 17,
-                backgroundColor: AppConfig.softOrange,
-                child: Text(initial, style: const TextStyle(color: AppConfig.primaryColor, fontWeight: FontWeight.bold)),
               ),
             ],
           ),
-          const SizedBox(height: 12),
-
-          // Location Pill
-          InkWell(
-            onTap: _editLocation,
-            borderRadius: BorderRadius.circular(12),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: Colors.grey.shade200),
-              ),
-              child: Row(
-                children: [
-                  const Icon(Icons.location_on, color: AppConfig.primaryColor, size: 18),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(_address,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
-                  ),
-                  const Icon(Icons.keyboard_arrow_down, color: Colors.black54, size: 20),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: 14),
+        ),
+        Expanded(
+          child: RefreshIndicator(
+            onRefresh: _loadData,
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+              children: [
 
           // Dynamic Auto-Scrolling Hero Slider (from DB)
           if (_banners.isNotEmpty) ...[
@@ -381,7 +472,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 itemBuilder: (ctx, i) {
                   final b = _banners[i % _banners.length];
                   final imgUrl = b['image_url'] != null && '${b['image_url']}'.isNotEmpty
-                      ? '${AppConfig.imageBaseUrl}${b['image_url']}'
+                      ? AppConfig.resolveImageUrl('${b['image_url']}')
                       : null;
                   if (imgUrl != null) {
                     return GestureDetector(
@@ -506,45 +597,114 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
           const SizedBox(height: 8),
 
-          // 4-Column Category Grid
-          GridView.builder(
-            padding: EdgeInsets.zero,
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-              maxCrossAxisExtent: 92,
-              crossAxisSpacing: 10,
-              mainAxisSpacing: 8,
-              mainAxisExtent: 96,
-            ),
-            itemCount: cats.length,
+          // Responsive Aesthetic Image + Moving Gradient Icon Cards
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final cols = constraints.maxWidth >= 300
+                  ? 3
+                  : (constraints.maxWidth >= 170 ? 2 : 1);
+              final cardW = (constraints.maxWidth - (cols - 1) * 10) / cols;
+              final tileH = (cardW - 12) + 72;
+              return GridView.builder(
+                padding: EdgeInsets.zero,
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: cols,
+                  crossAxisSpacing: 10,
+                  mainAxisSpacing: 10,
+                  mainAxisExtent: tileH,
+                ),
+                itemCount: cats.length,
             itemBuilder: (ctx, i) {
               final c = cats[i];
               final bg = _tileColors[i % _tileColors.length];
+              final countLabel = _serviceCountLabel(c).toLowerCase();
               return InkWell(
                 onTap: () => _openCategory(c),
-                borderRadius: BorderRadius.circular(14),
-                child: Column(
-                  children: [
-                    Container(
-                      width: 56,
-                      height: 56,
-                      decoration: BoxDecoration(
-                        color: bg,
-                        borderRadius: BorderRadius.circular(16),
+                borderRadius: BorderRadius.circular(16),
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: Colors.grey.shade200),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.06),
+                        blurRadius: 10,
+                        offset: const Offset(0, 4),
                       ),
-                      child: const Icon(Icons.home_repair_service_rounded, color: AppConfig.primaryColor, size: 26),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      '${c['name']}',
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppConfig.darkColor),
-                    ),
-                  ],
+                    ],
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Stack(
+                        clipBehavior: Clip.none,
+                        children: [
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(6, 6, 6, 0),
+                            child: AspectRatio(
+                              aspectRatio: 1.0,
+                              child: _buildCategoryCardImage(c, bg),
+                            ),
+                          ),
+                          Positioned(
+                            bottom: -13,
+                            left: 12,
+                            child: _buildMovingIconBadge(c, size: 34),
+                          ),
+                        ],
+                      ),
+                      Expanded(
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(9, 15, 9, 6),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text(
+                                '${c['name']}',
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppConfig.darkColor,
+                                  height: 1.15,
+                                ),
+                              ),
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      countLabel,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.w600,
+                                        color: Colors.black54,
+                                      ),
+                                    ),
+                                  ),
+                                  const Icon(
+                                    Icons.arrow_forward,
+                                    size: 13,
+                                    color: AppConfig.primaryColor,
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
+              );
+            },
               );
             },
           ),
@@ -563,13 +723,19 @@ class _HomeScreenState extends State<HomeScreen> {
                 itemBuilder: (ctx, i) {
                   final s = _trendingServices[i];
                   final imgUrl = s['image_url'] != null && '${s['image_url']}'.isNotEmpty
-                      ? '${AppConfig.imageBaseUrl}${s['image_url']}'
+                      ? AppConfig.resolveImageUrl('${s['image_url']}')
                       : null;
                   return InkWell(
-                    onTap: () => _openCategory({
-                      'id': s['category_id'],
-                      'name': s['category_name'] ?? 'Services',
-                    }),
+                    onTap: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => ServiceBookingScreen(
+                          customer: widget.customer,
+                          service: s,
+                          initialAddress: _address,
+                        ),
+                      ),
+                    ),
                     borderRadius: BorderRadius.circular(14),
                     child: Container(
                       width: 145,
@@ -662,95 +828,363 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ),
           const SizedBox(height: 90),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildAllCategoriesTab() {
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        const Text('सेवा श्रेणियाँ', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
-        const Text('अपनी आवश्यकता के अनुसार सेवा चुनें', style: TextStyle(fontSize: 12, color: Colors.black54)),
-        const SizedBox(height: 16),
-        GridView.builder(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: 2,
-            crossAxisSpacing: 12,
-            mainAxisSpacing: 12,
-            childAspectRatio: 1.05,
+              ],
+            ),
           ),
-          itemCount: _categories.length,
-          itemBuilder: (ctx, i) {
-            final c = _categories[i];
-            final bg = _tileColors[i % _tileColors.length];
-            return InkWell(
-              onTap: () => _openCategory(c),
-              borderRadius: BorderRadius.circular(16),
-              child: Container(
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: Colors.grey.shade200),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(12)),
-                      child: const Icon(Icons.build_circle_outlined, color: AppConfig.primaryColor),
-                    ),
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('${c['name']}',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
-                        Text('${c['description'] ?? ''}',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontSize: 11, color: Colors.black54)),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            );
-          },
         ),
       ],
     );
   }
 
-  Widget _buildBookingsTab() {
-    return RefreshIndicator(
-      onRefresh: _loadData,
-      child: _bookings.isEmpty
-          ? const Center(child: Text('अभी तक कोई बुकिंग नहीं है'))
-          : ListView.builder(
-              padding: const EdgeInsets.all(16),
-              itemCount: _bookings.length,
+  Widget _buildAllCategoriesTab() {
+    final cats = _filteredCategories;
+    final compact = MediaQuery.sizeOf(context).width < 320;
+    final imgSize = compact ? 70.0 : 86.0;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('सेवा श्रेणियाँ',
+                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: AppConfig.darkColor)),
+              const Text('अपनी आवश्यकता के अनुसार सेवा चुनें',
+                  style: TextStyle(fontSize: 12, color: Colors.black54)),
+              const SizedBox(height: 12),
+              TextField(
+                onChanged: (v) => setState(() => _searchQuery = v),
+                decoration: InputDecoration(
+                  hintText: 'सेवा खोजें...',
+                  hintStyle: const TextStyle(fontSize: 13, color: Colors.black45),
+                  prefixIcon: const Icon(Icons.search, color: AppConfig.primaryColor),
+                  filled: true,
+                  fillColor: Colors.white,
+                  isDense: true,
+                  contentPadding: const EdgeInsets.symmetric(vertical: 11),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: BorderSide(color: Colors.grey.shade200),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: BorderSide(color: Colors.grey.shade200),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: RefreshIndicator(
+            onRefresh: _loadData,
+            child: ListView.builder(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 90),
+              itemCount: cats.length,
               itemBuilder: (ctx, i) {
-                final b = _bookings[i];
-                return Card(
-                  margin: const EdgeInsets.only(bottom: 12),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                  child: ListTile(
-                    title: Text('${b['category_name']} • ${b['booking_code']}',
-                        style: const TextStyle(fontWeight: FontWeight.bold)),
-                    subtitle: Text('${b['scheduled_date']} • ${b['slot_hour']}:00 • ₹${b['total_amount']}'),
-                    trailing: Chip(
-                      backgroundColor: AppConfig.softOrange,
-                      label: Text('${b['status']}',
-                          style: const TextStyle(color: AppConfig.primaryColor, fontSize: 11, fontWeight: FontWeight.bold)),
+                final c = cats[i];
+                final bg = _tileColors[i % _tileColors.length];
+                final countLabel = _serviceCountLabel(c).toLowerCase();
+                final desc = '${c['description'] ?? ''}'.trim();
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: InkWell(
+                    onTap: () => _openCategory(c),
+                    borderRadius: BorderRadius.circular(18),
+                    child: Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(color: Colors.grey.shade200),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.06),
+                            blurRadius: 12,
+                            offset: const Offset(0, 4),
+                          ),
+                        ],
+                      ),
+                      child: Row(
+                        children: [
+                          Stack(
+                            clipBehavior: Clip.none,
+                            children: [
+                              SizedBox(
+                                width: imgSize,
+                                height: imgSize,
+                                child: _buildCategoryCardImage(c, bg),
+                              ),
+                              Positioned(
+                                bottom: -4,
+                                right: -4,
+                                child: _buildMovingIconBadge(c, size: 28),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(width: 14),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  '${c['name']}',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 15,
+                                    color: AppConfig.darkColor,
+                                  ),
+                                ),
+                                if (desc.isNotEmpty) ...[
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    desc,
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontSize: 11.5,
+                                      color: Colors.black54,
+                                      height: 1.25,
+                                    ),
+                                  ),
+                                ],
+                                const SizedBox(height: 8),
+                                Row(
+                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                      decoration: BoxDecoration(
+                                        color: AppConfig.softOrange,
+                                        borderRadius: BorderRadius.circular(10),
+                                      ),
+                                      child: Text(
+                                        countLabel,
+                                        style: const TextStyle(
+                                          fontSize: 10.5,
+                                          fontWeight: FontWeight.w700,
+                                          color: AppConfig.primaryColor,
+                                        ),
+                                      ),
+                                    ),
+                                    const Row(
+                                      children: [
+                                        Text(
+                                          'बुक करें',
+                                          style: TextStyle(
+                                            fontSize: 11.5,
+                                            fontWeight: FontWeight.bold,
+                                            color: AppConfig.primaryColor,
+                                          ),
+                                        ),
+                                        SizedBox(width: 3),
+                                        Icon(Icons.arrow_forward_rounded, size: 14, color: AppConfig.primaryColor),
+                                      ],
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
+                  ),
+                );
+              },
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  String _formatBookingSlot(dynamic slotHour) {
+    final h = int.tryParse('$slotHour') ?? 0;
+    if (h == 0) return '00:00';
+    if (h == 12) return '12:00 PM';
+    if (h > 12) return '${(h - 12).toString().padLeft(2, '0')}:00 PM';
+    return '${h.toString().padLeft(2, '0')}:00 AM';
+  }
+
+  String _formatBookingDate(String? raw) {
+    if (raw == null || raw.isEmpty) return '';
+    final dt = DateTime.tryParse(raw);
+    if (dt == null) return raw;
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    return '${dt.day.toString().padLeft(2, '0')} ${months[dt.month - 1]} ${dt.year}';
+  }
+
+  ({String label, Color bg, Color fg, IconData icon}) _bookingStatusStyle(String status) {
+    switch (status) {
+      case 'completed':
+        return (label: 'पूर्ण (Completed)', bg: const Color(0xFFDCFCE7), fg: const Color(0xFF15803D), icon: Icons.check_circle_rounded);
+      case 'cancelled':
+        return (label: 'रद्द (Cancelled)', bg: const Color(0xFFFEE2E2), fg: const Color(0xFFB91C1C), icon: Icons.cancel_rounded);
+      case 'in_progress':
+        return (label: 'कार्य जारी', bg: const Color(0xFFDBEAFE), fg: const Color(0xFF1D4ED8), icon: Icons.handyman_rounded);
+      case 'on_the_way':
+      case 'arrived':
+        return (label: 'पार्टनर रास्ते में', bg: const Color(0xFFE0F2FE), fg: const Color(0xFF0369A1), icon: Icons.directions_bike_rounded);
+      case 'assigned':
+      case 'accepted':
+        return (label: 'पार्टनर तय', bg: AppConfig.softOrange, fg: AppConfig.primaryColor, icon: Icons.person_pin_circle_rounded);
+      default:
+        return (label: 'पार्टनर खोज रहे हैं', bg: const Color(0xFFFEF3C7), fg: const Color(0xFFB45309), icon: Icons.hourglass_top_rounded);
+    }
+  }
+
+  bool _matchesBookingFilter(Map<String, dynamic> b, String filter) {
+    final st = '${b['status'] ?? ''}';
+    if (filter == 'all') return true;
+    if (filter == 'completed') return st == 'completed';
+    if (filter == 'cancelled') return st == 'cancelled';
+    return st != 'completed' && st != 'cancelled';
+  }
+
+  Widget _buildBookingsTab() {
+    final filtered = _bookings.where((b) => _matchesBookingFilter(Map<String, dynamic>.from(b), _bookingFilter)).toList();
+    final activeCount = _bookings.where((b) => _matchesBookingFilter(Map<String, dynamic>.from(b), 'active')).length;
+    final completedCount = _bookings.where((b) => _matchesBookingFilter(Map<String, dynamic>.from(b), 'completed')).length;
+    final cancelledCount = _bookings.where((b) => _matchesBookingFilter(Map<String, dynamic>.from(b), 'cancelled')).length;
+
+    return RefreshIndicator(
+      color: AppConfig.primaryColor,
+      onRefresh: _loadData,
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 110),
+        children: [
+          // Header
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: const [
+                    Text(
+                      'मेरी बुकिंग',
+                      style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: AppConfig.darkColor),
+                    ),
+                    SizedBox(height: 2),
+                    Text(
+                      'आपकी सभी सेवाओं की स्थिति और विवरण',
+                      style: TextStyle(fontSize: 12.5, color: Color(0xFF64748B)),
+                    ),
+                  ],
+                ),
+              ),
+              Material(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(12),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(12),
+                  onTap: _loadData,
+                  child: Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: Colors.grey.shade200),
+                    ),
+                    child: const Icon(Icons.refresh_rounded, size: 20, color: AppConfig.primaryColor),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+
+          // Filter Chips
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                _bookingFilterChip('all', 'सभी (${_bookings.length})'),
+                const SizedBox(width: 8),
+                _bookingFilterChip('active', 'सक्रिय ($activeCount)'),
+                const SizedBox(width: 8),
+                _bookingFilterChip('completed', 'पूर्ण ($completedCount)'),
+                const SizedBox(width: 8),
+                _bookingFilterChip('cancelled', 'रद्द ($cancelledCount)'),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+
+          if (filtered.isEmpty)
+            Container(
+              padding: const EdgeInsets.symmetric(vertical: 48, horizontal: 24),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: Colors.grey.shade200),
+              ),
+              child: Column(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: const BoxDecoration(color: AppConfig.softOrange, shape: BoxShape.circle),
+                    child: const Icon(Icons.receipt_long_rounded, size: 36, color: AppConfig.primaryColor),
+                  ),
+                  const SizedBox(height: 14),
+                  Text(
+                    _bookings.isEmpty ? 'अभी तक कोई बुकिंग नहीं है' : 'इस फ़िल्टर में कोई बुकिंग नहीं है',
+                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppConfig.darkColor),
+                  ),
+                  const SizedBox(height: 6),
+                  const Text(
+                    'अपनी ज़रूरत के अनुसार सेवा चुनें और तुरंत बुक करें।',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 13, color: Color(0xFF64748B)),
+                  ),
+                  if (_bookings.isEmpty) ...[
+                    const SizedBox(height: 18),
+                    ElevatedButton(
+                      onPressed: () => setState(() => _tabIndex = 1),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppConfig.primaryColor,
+                        foregroundColor: Colors.white,
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                      ),
+                      child: const Text('सेवाएं देखें', style: TextStyle(fontWeight: FontWeight.bold)),
+                    ),
+                  ],
+                ],
+              ),
+            )
+          else
+            ...filtered.map((raw) {
+              final b = Map<String, dynamic>.from(raw);
+              final status = '${b['status'] ?? 'pending_assign'}';
+              final st = _bookingStatusStyle(status);
+              final isPaid = '${b['payment_status'] ?? 'pending'}' == 'paid';
+              final providerName = (b['provider_name'] ?? '').toString().trim();
+              final address = (b['service_address'] ?? '').toString().trim();
+
+              return Container(
+                margin: const EdgeInsets.only(bottom: 14),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: const Color(0xFFF1F5F9)),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withOpacity(0.04),
+                      blurRadius: 12,
+                      offset: const Offset(0, 4),
+                    ),
+                  ],
+                ),
+                child: Material(
+                  color: Colors.transparent,
+                  borderRadius: BorderRadius.circular(18),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(18),
                     onTap: () => Navigator.push(
                       context,
                       MaterialPageRoute(
@@ -759,11 +1193,194 @@ class _HomeScreenState extends State<HomeScreen> {
                           customerId: int.parse('${widget.customer['id']}'),
                         ),
                       ),
+                    ).then((_) => _loadData()),
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          // Top Row: Category + Code + Status Badge
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Container(
+                                width: 42,
+                                height: 42,
+                                decoration: BoxDecoration(
+                                  color: AppConfig.softOrange,
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                child: const Icon(Icons.home_repair_service_rounded, color: AppConfig.primaryColor, size: 22),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      '${b['category_name'] ?? 'Service'}',
+                                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: AppConfig.darkColor),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      '#${b['booking_code'] ?? ''}',
+                                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF64748B)),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                                decoration: BoxDecoration(
+                                  color: st.bg,
+                                  borderRadius: BorderRadius.circular(999),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(st.icon, size: 13, color: st.fg),
+                                    const SizedBox(width: 4),
+                                    Text(
+                                      st.label,
+                                      style: TextStyle(color: st.fg, fontSize: 11, fontWeight: FontWeight.w700),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 14),
+
+                          // Schedule & Provider Info
+                          Container(
+                            padding: const EdgeInsets.all(12),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFF8FAFC),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Column(
+                              children: [
+                                Row(
+                                  children: [
+                                    const Icon(Icons.calendar_today_rounded, size: 15, color: AppConfig.primaryColor),
+                                    const SizedBox(width: 8),
+                                    Text(
+                                      '${_formatBookingDate(b['scheduled_date']?.toString())}  •  ${_formatBookingSlot(b['slot_hour'])}',
+                                      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppConfig.darkColor),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 8),
+                                Row(
+                                  children: [
+                                    const Icon(Icons.engineering_rounded, size: 15, color: Color(0xFF64748B)),
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      child: Text(
+                                        providerName.isNotEmpty ? 'पार्टनर: $providerName' : 'पार्टनर असाइन हो रहा है...',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          fontSize: 12.5,
+                                          fontWeight: FontWeight.w600,
+                                          color: providerName.isNotEmpty ? AppConfig.darkColor : const Color(0xFFB45309),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                if (address.isNotEmpty) ...[
+                                  const SizedBox(height: 8),
+                                  Row(
+                                    children: [
+                                      const Icon(Icons.location_on_outlined, size: 15, color: Color(0xFF64748B)),
+                                      const SizedBox(width: 8),
+                                      Expanded(
+                                        child: Text(
+                                          address,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+
+                          // Bottom Row: Amount + Payment + Track CTA
+                          Row(
+                            children: [
+                              Text(
+                                '₹${b['total_amount'] ?? '0.00'}',
+                                style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: AppConfig.darkColor),
+                              ),
+                              const SizedBox(width: 8),
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                decoration: BoxDecoration(
+                                  color: isPaid ? const Color(0xFFDCFCE7) : const Color(0xFFFEF3C7),
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                                child: Text(
+                                  isPaid ? 'Paid' : 'Pay Pending',
+                                  style: TextStyle(
+                                    fontSize: 10.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: isPaid ? const Color(0xFF15803D) : const Color(0xFFB45309),
+                                  ),
+                                ),
+                              ),
+                              const Spacer(),
+                              Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: const [
+                                  Text(
+                                    'विवरण देखें',
+                                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppConfig.primaryColor),
+                                  ),
+                                  SizedBox(width: 4),
+                                  Icon(Icons.arrow_forward_rounded, size: 15, color: AppConfig.primaryColor),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
                     ),
                   ),
-                );
-              },
-            ),
+                ),
+              );
+            }),
+        ],
+      ),
+    );
+  }
+
+  Widget _bookingFilterChip(String key, String label) {
+    final selected = _bookingFilter == key;
+    return GestureDetector(
+      onTap: () => setState(() => _bookingFilter = key),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        decoration: BoxDecoration(
+          color: selected ? AppConfig.primaryColor : Colors.white,
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(color: selected ? AppConfig.primaryColor : Colors.grey.shade300),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 12.5,
+            fontWeight: FontWeight.w700,
+            color: selected ? Colors.white : const Color(0xFF475569),
+          ),
+        ),
+      ),
     );
   }
 
@@ -875,6 +1492,123 @@ class _HomeScreenState extends State<HomeScreen> {
   void _showWebLinkInfo(String title, String url) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text('$title: $url')),
+    );
+  }
+
+  Widget _buildMovingIconBadge(dynamic c, {double size = 34}) {
+    return AnimatedBuilder(
+      animation: _iconBorderCtrl,
+      builder: (_, child) => Container(
+        width: size,
+        height: size,
+        padding: const EdgeInsets.all(2),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(size * 0.32),
+          gradient: SweepGradient(
+            colors: const [
+              AppConfig.primaryColor,
+              AppConfig.blueColor,
+              Color(0xFFFFB703),
+              AppConfig.primaryColor,
+            ],
+            transform: GradientRotation(_iconBorderCtrl.value * 2 * math.pi),
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.12),
+              blurRadius: 6,
+              offset: const Offset(0, 2),
+            ),
+          ],
+        ),
+        child: child,
+      ),
+      child: Container(
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(size * 0.26),
+        ),
+        child: Center(child: _buildCategoryBadgeIcon(c)),
+      ),
+    );
+  }
+
+  Widget _buildCategoryBadgeIcon(dynamic c) {
+    final raw = '${c['icon'] ?? ''}'.trim();
+    if (raw.isNotEmpty && !raw.startsWith('fa-')) {
+      return Text(raw, style: const TextStyle(fontSize: 17));
+    }
+    return Icon(_mapFaIcon(raw, '${c['name'] ?? ''}'), color: AppConfig.primaryColor, size: 18);
+  }
+
+  IconData _mapFaIcon(String rawIcon, String catName) {
+    final s = '${rawIcon.toLowerCase()} ${catName.toLowerCase()}';
+    if (s.contains('bolt') || s.contains('electric')) return Icons.bolt_outlined;
+    if (s.contains('faucet') || s.contains('plumb')) return Icons.plumbing_outlined;
+    if (s.contains('snowflake') || s.contains('ac') || s.contains('appliance')) return Icons.ac_unit_outlined;
+    if (s.contains('broom') || s.contains('clean')) return Icons.cleaning_services_outlined;
+    if (s.contains('paint')) return Icons.format_paint_outlined;
+    if (s.contains('hammer') || s.contains('carpent')) return Icons.handyman_outlined;
+    if (s.contains('scissors') || s.contains('salon')) return Icons.content_cut_outlined;
+    if (s.contains('bug') || s.contains('pest')) return Icons.pest_control_outlined;
+    if (s.contains('home')) return Icons.home_outlined;
+    return Icons.build_outlined;
+  }
+
+  String _serviceCountLabel(dynamic c) {
+    final fromApi = int.tryParse('${c['service_count'] ?? ''}');
+    final count = fromApi ?? (_serviceCountByCat['${c['id']}'] ?? 0);
+    if (count <= 0) return 'Explore';
+    return count == 1 ? '1 Service' : '$count Services';
+  }
+
+  Widget _buildCategoryCardImage(dynamic c, Color bg) {
+    final rawImg = '${c['image_url'] ?? ''}'.trim();
+    final fallback = Container(
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: const Icon(Icons.home_repair_service_rounded, color: AppConfig.primaryColor, size: 30),
+    );
+    if (rawImg.isEmpty) return fallback;
+
+    final url = AppConfig.resolveImageUrl(rawImg);
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(12),
+      child: Image.network(
+        url,
+        width: double.infinity,
+        height: double.infinity,
+        fit: BoxFit.contain,
+        errorBuilder: (_, __, ___) => fallback,
+      ),
+    );
+  }
+
+  Widget _buildCategoryThumb(dynamic c, Color bg, double size) {
+    final rawImg = '${c['image_url'] ?? ''}'.trim();
+    final fallback = Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: const Icon(Icons.home_repair_service_rounded, color: AppConfig.primaryColor, size: 26),
+    );
+    if (rawImg.isEmpty) return fallback;
+
+    final url = AppConfig.resolveImageUrl(rawImg);
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(14),
+      child: Image.network(
+        url,
+        width: size,
+        height: size,
+        fit: BoxFit.cover,
+        errorBuilder: (_, __, ___) => fallback,
+      ),
     );
   }
 

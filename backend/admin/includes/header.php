@@ -896,6 +896,13 @@ $pageDesc = $pageDesc ?? 'Review and manage partner verification status across t
                     </div>
                 </a>
 
+                <a href="availability.php" class="nav-item <?= $activePage === 'availability' ? 'active' : '' ?>" style="text-decoration: none;">
+                    <div class="nav-left">
+                        <span>🧭</span>
+                        <span>Availability Checker</span>
+                    </div>
+                </a>
+
                 <a href="categories.php" class="nav-item <?= $activePage === 'categories' ? 'active' : '' ?>" style="text-decoration: none;">
                     <div class="nav-left">
                         <span>🏷️</span>

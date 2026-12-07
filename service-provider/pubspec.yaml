@@ -43,6 +43,8 @@ dependencies:
   firebase_performance: ^0.12.2
   firebase_remote_config: ^7.1.0
   firebase_in_app_messaging: ^0.10.2
+  cloud_firestore: ^7.2.0
+  geolocator: ^14.1.2
 
 dev_dependencies:
   flutter_test:

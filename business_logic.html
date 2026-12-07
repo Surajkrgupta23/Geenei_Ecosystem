@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Geenei Ecosystem — Step-by-Step Business Logic</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+        body { background: #0F172A; color: #E2E8F0; line-height: 1.6; padding: 32px 20px; }
+        .wrap { max-width: 960px; margin: 0 auto; }
+        .top-bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; flex-wrap: wrap; gap: 12px; }
+        h1 { font-size: 26px; color: #fff; }
+        a.back { color: #FF5E00; text-decoration: none; font-weight: 600; background: rgba(255,94,0,0.12); padding: 8px 14px; border-radius: 8px; }
+        .tabs { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 20px; }
+        .tab-btn {
+            padding: 10px 18px;
+            border-radius: 10px;
+            border: 1px solid rgba(255,255,255,0.12);
+            background: rgba(255,255,255,0.04);
+            color: #CBD5E1;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .tab-btn.active { background: #FF5E00; border-color: #FF5E00; color: #fff; }
+        .tab-panel { display: none; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); border-radius: 14px; padding: 24px; }
+        .tab-panel.active { display: block; }
+        .tab-panel h2 { color: #FF5E00; font-size: 20px; margin-bottom: 16px; }
+        .step-list { display: flex; flex-direction: column; gap: 12px; }
+        .step-card {
+            display: flex;
+            gap: 14px;
+            align-items: flex-start;
+            background: rgba(15, 23, 42, 0.65);
+            border: 1px solid rgba(255,255,255,0.08);
+            border-radius: 10px;
+            padding: 14px 16px;
+        }
+        .step-num {
+            min-width: 72px;
+            text-align: center;
+            padding: 4px 10px;
+            border-radius: 999px;
+            background: rgba(255,94,0,0.18);
+            color: #FF8A4C;
+            font-size: 12px;
+            font-weight: 700;
+        }
+        .step-text strong { color: #fff; display: block; margin-bottom: 2px; font-size: 15px; }
+        .step-text span { color: #CBD5E1; font-size: 13.5px; }
+    </style>
+</head>
+<body>
+    <div class="wrap">
+        <div class="top-bar">
+            <h1>Geenei Ecosystem — Step-by-Step Logic</h1>
+            <a href="./index.html" class="back">&larr; Back to Portal</a>
+        </div>
+
+        <div class="tabs">
+            <button class="tab-btn active" onclick="openTab('customer', this)">🛍️ Customer App (Geenie)</button>
+            <button class="tab-btn" onclick="openTab('provider', this)">🛠️ Service Provider App</button>
+            <button class="tab-btn" onclick="openTab('admin', this)">📊 Admin Portal &amp; PACS</button>
+        </div>
+
+        <!-- TAB 1: CUSTOMER APP -->
+        <div id="tab-customer" class="tab-panel active">
+            <h2>Customer App — Step-by-Step Booking Flow</h2>
+            <div class="step-list">
+                <div class="step-card">
+                    <div class="step-num">Login</div>
+                    <div class="step-text">
+                        <strong>Login / Register</strong>
+                        <span>Customer logs in or creates an account using mobile number &amp; password.</span>
+                    </div>
+                </div>
+                <div class="step-card">
+                    <div class="step-num">Step 1</div>
+                    <div class="step-text">
+                        <strong>Select Category</strong>
+                        <span>Customer chooses a service category (e.g., Electrician, Plumber, Home Cleaning).</span>
+                    </div>
+                </div>
+                <div class="step-card">
+                    <div class="step-num">Step 2</div>
+                    <div class="step-text">
+                        <strong>Select Service</strong>
+                        <span>Inside the category, customer selects a single service from the rate card (one service per booking).</span>
+                    </div>
+                </div>
+                <div class="step-card">
+                    <div class="step-num">Step 3</div>
+                    <div class="step-text">
+                        <strong>Select Address &amp; Check Slot Availability</strong>
+                        <span>Customer enters/picks service address (with lat/lng) and selects an available date &amp; time slot.</span>
+                    </div>
+                </div>
+                <div class="step-card">
+                    <div class="step-num">Step 4</div>
+                    <div class="step-text">
+                        <strong>Confirm Booking (OTP Generated)</strong>
+                        <span>Booking is created with price snapshot in <code>booking_items</code>, tax calculation, and a 4-digit <code>start_otp</code>.</span>
+                    </div>
+                </div>
+                <div class="step-card">
+                    <div class="step-num">Step 5</div>
+                    <div class="step-text">
+                        <strong>Live Tracking &amp; Share Start OTP</strong>
+                        <span>Customer tracks provider status (Assigned &rarr; On The Way &rarr; Arrived) and shares the 4-digit OTP to start work.</span>
+                    </div>
+                </div>
+                <div class="step-card">
+                    <div class="step-num">Step 6</div>
+                    <div class="step-text">
+                        <strong>Payment &amp; Review</strong>
+                        <span>After job completion, customer pays via Cash/UPI and submits a rating &amp; review.</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- TAB 2: SERVICE PROVIDER APP -->
+        <div id="tab-provider" class="tab-panel">
+            <h2>Service Provider App — Step-by-Step Partner Flow</h2>
+            <div class="step-list">
+                <div class="step-card">
+                    <div class="step-num">Login</div>
+                    <div class="step-text">
+                        <strong>Partner Register / Login</strong>
+                        <span>Provider registers with personal info, PACS area, bank details, and KYC documents (Aadhaar/PAN).</span>
+                    </div>
+                </div>
+                <div class="step-card">
+                    <div class="step-num">Step 1</div>
+                    <div class="step-text">
+                        <strong>2-Step Verification (PACS &rarr; Admin)</strong>
+                        <span>Application goes through Level 1 (PACS) and Level 2 (Central Admin) approval (max 3 attempts).</span>
+                    </div>
+                </div>
+                <div class="step-card">
+                    <div class="step-num">Step 2</div>
+                    <div class="step-text">
+                        <strong>View Assigned Jobs</strong>
+                        <span>Approved provider opens <strong>My Jobs</strong> to see bookings assigned to them with customer &amp; address details.</span>
+                    </div>
+                </div>
+                <div class="step-card">
+                    <div class="step-num">Step 3</div>
+                    <div class="step-text">
+                        <strong>Accept or Reject Job</strong>
+                        <span>Provider accepts the assigned booking (status &rarr; <code>accepted</code>) or declines it.</span>
+                    </div>
+                </div>
+                <div class="step-card">
+                    <div class="step-num">Step 4</div>
+                    <div class="step-text">
+                        <strong>On The Way &rarr; Arrived</strong>
+                        <span>Provider updates live status to <code>on_the_way</code> while travelling and <code>arrived</code> upon reaching customer location.</span>
+                    </div>
+                </div>
+                <div class="step-card">
+                    <div class="step-num">Step 5</div>
+                    <div class="step-text">
+                        <strong>Verify Start OTP &amp; Start Job</strong>
+                        <span>Provider enters customer's 4-digit <code>start_otp</code> to unlock and start the job (<code>in_progress</code>).</span>
+                    </div>
+                </div>
+                <div class="step-card">
+                    <div class="step-num">Step 6</div>
+                    <div class="step-text">
+                        <strong>Complete Job</strong>
+                        <span>Once work is done, provider marks the job as <code>completed</code>.</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- TAB 3: ADMIN & PACS -->
+        <div id="tab-admin" class="tab-panel">
+            <h2>Admin Portal &amp; PACS — Step-by-Step Operations</h2>
+            <div class="step-list">
+                <div class="step-card">
+                    <div class="step-num">Login</div>
+                    <div class="step-text">
+                        <strong>Admin / PACS Login</strong>
+                        <span>Authorized staff logs into Central Admin Portal or PACS panel.</span>
+                    </div>
+                </div>
+                <div class="step-card">
+                    <div class="step-num">Step 1</div>
+                    <div class="step-text">
+                        <strong>PACS Level-1 Verification</strong>
+                        <span>Local PACS verifies provider's identity/interview and forwards to Admin.</span>
+                    </div>
+                </div>
+                <div class="step-card">
+                    <div class="step-num">Step 2</div>
+                    <div class="step-text">
+                        <strong>Admin Level-2 Final Approval</strong>
+                        <span>Central Admin reviews KYC &amp; bank details and approves (or rejects/overrides) the provider.</span>
+                    </div>
+                </div>
+                <div class="step-card">
+                    <div class="step-num">Step 3</div>
+                    <div class="step-text">
+                        <strong>Manage Categories &amp; Master Services</strong>
+                        <span>Admin configures categories, base prices, GST %, audit logs, and main + gallery images.</span>
+                    </div>
+                </div>
+                <div class="step-card">
+                    <div class="step-num">Step 4</div>
+                    <div class="step-text">
+                        <strong>Manage Bookings &amp; Payments</strong>
+                        <span>Admin monitors all bookings, inspects items/OTP, and updates booking or payment status.</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function openTab(name, btn) {
+            document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+            document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+            btn.classList.add('active');
+            document.getElementById('tab-' + name).classList.add('active');
+        }
+    </script>
+</body>
+</html>

@@ -16,6 +16,16 @@ class BookingController {
         $this->bookingModel = new Booking();
     }
 
+    public function availableSlots(): void {
+        $categoryId = (int) ($_GET['category_id'] ?? 0);
+        $lat = (float) ($_GET['latitude'] ?? 26.8467);
+        $lng = (float) ($_GET['longitude'] ?? 80.9462);
+        $date = trim($_GET['date'] ?? date('Y-m-d'));
+
+        $slots = $this->bookingModel->getAvailableSlots($categoryId, $lat, $lng, $date);
+        Response::success('Available slots loaded', ['slots' => $slots, 'date' => $date]);
+    }
+
     public function create(array $input): void {
         $customerId = (int) ($input['customer_id'] ?? 0);
         $categoryId = (int) ($input['category_id'] ?? 0);

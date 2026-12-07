@@ -37,9 +37,9 @@ class Category {
     /**
      * Create new category
      */
-    public function create(string $name, string $icon = '🛠️', ?string $description = null): int {
-        $stmt = $this->db->prepare("INSERT INTO categories (name, icon, description, status) VALUES (?, ?, ?, 1)");
-        $stmt->bind_param("sss", $name, $icon, $description);
+    public function create(string $name, string $icon = '🛠️', ?string $description = null, ?string $imageUrl = null): int {
+        $stmt = $this->db->prepare("INSERT INTO categories (name, icon, image_url, description, status) VALUES (?, ?, ?, ?, 1)");
+        $stmt->bind_param("ssss", $name, $icon, $imageUrl, $description);
         $stmt->execute();
         $newId = (int)$this->db->insert_id;
         $stmt->close();
@@ -47,9 +47,47 @@ class Category {
     }
 
     /**
-     * Delete category by ID
+     * Update category image
+     */
+    public function updateImage(int $id, string $imageUrl): bool {
+        $stmt = $this->db->prepare("UPDATE categories SET image_url = ? WHERE id = ?");
+        $stmt->bind_param("si", $imageUrl, $id);
+        $success = $stmt->execute();
+        $stmt->close();
+        return $success;
+    }
+
+    /**
+     * Update category icon
+     */
+    public function updateIcon(int $id, string $icon): bool {
+        $stmt = $this->db->prepare("UPDATE categories SET icon = ? WHERE id = ?");
+        $stmt->bind_param("si", $icon, $id);
+        $success = $stmt->execute();
+        $stmt->close();
+        return $success;
+    }
+
+    /**
+     * Toggle category active/inactive status
+     */
+    public function toggleStatus(int $id): bool {
+        $stmt = $this->db->prepare("UPDATE categories SET status = IF(status = 1, 0, 1) WHERE id = ?");
+        $stmt->bind_param("i", $id);
+        $success = $stmt->execute();
+        $stmt->close();
+        return $success;
+    }
+
+    /**
+     * Delete category by ID (removes soft-deleted services under it if no bookings reference them)
      */
     public function delete(int $id): bool {
+        $clean = $this->db->prepare("DELETE FROM services WHERE category_id = ? AND deleted_at IS NOT NULL");
+        $clean->bind_param("i", $id);
+        $clean->execute();
+        $clean->close();
+
         $stmt = $this->db->prepare("DELETE FROM categories WHERE id = ?");
         $stmt->bind_param("i", $id);
         $success = $stmt->execute();

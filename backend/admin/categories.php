@@ -56,6 +56,10 @@ require __DIR__ . '/includes/header.php';
                     <input type="text" id="cat-icon" class="modal-input" placeholder="e.g. 🛠️, ⚡, 🪠, 🚗, 🧹, ✂️, 💧" value="🛠️" required>
                 </div>
                 <div class="modal-group">
+                    <label for="cat-image">Category Image (JPG, PNG, WEBP)</label>
+                    <input type="file" id="cat-image" class="modal-input" accept=".jpg,.jpeg,.png,.webp">
+                </div>
+                <div class="modal-group">
                     <label for="cat-desc">Short Description</label>
                     <textarea id="cat-desc" class="modal-textarea" rows="2" placeholder="Brief details about services under this category"></textarea>
                 </div>
@@ -95,16 +99,25 @@ require __DIR__ . '/includes/header.php';
 
             tbody.innerHTML = allCategories.map(cat => {
                 const iconDisplay = cat.icon && !cat.icon.startsWith('fa-') ? cat.icon : '🛠️';
+                const mediaHtml = cat.image_url
+                    ? `<img src="../${escapeHtml(cat.image_url)}" alt="${escapeHtml(cat.name)}" style="width:44px;height:44px;object-fit:cover;border-radius:10px;border:1px solid #e2e8f0;">`
+                    : `<span style="font-size: 20px;">${escapeHtml(iconDisplay)}</span>`;
                 const createdDate = cat.created_at ? cat.created_at.split(' ')[0] : '-';
+                const isActive = Number(cat.status) === 1;
+                const statusBadge = isActive
+                    ? `<span class="badge active" style="cursor:pointer;" onclick="toggleCategoryStatus(${cat.id})">Active</span>`
+                    : `<span class="badge" style="cursor:pointer;background:#fee2e2;color:#b91c1c;" onclick="toggleCategoryStatus(${cat.id})">Inactive</span>`;
                 return `
                     <tr>
                         <td><strong>#${cat.id}</strong></td>
-                        <td style="font-size: 20px;">${escapeHtml(iconDisplay)}</td>
+                        <td>${mediaHtml}</td>
                         <td><strong>${escapeHtml(cat.name)}</strong></td>
                         <td style="color: var(--gray-500);">${escapeHtml(cat.description || '-')}</td>
-                        <td><span class="badge active">Active</span></td>
+                        <td>${statusBadge}</td>
                         <td>${createdDate}</td>
-                        <td>
+                        <td style="white-space:nowrap;">
+                            <button class="btn" onclick="editCategoryIcon(${cat.id}, '${escapeHtml(cat.icon || '🛠️')}')" title="Change Icon" style="margin-right:6px;">✏️ Icon</button>
+                            <button class="btn" onclick="triggerCategoryImageUpload(${cat.id})" title="Upload Image" style="margin-right:6px;">🖼️ Image</button>
                             <button class="btn btn-delete" onclick="deleteCategory(${cat.id}, '${escapeHtml(cat.name)}')">🗑️ Delete</button>
                         </td>
                     </tr>
@@ -116,6 +129,8 @@ require __DIR__ . '/includes/header.php';
             document.getElementById('category-modal').style.display = 'flex';
             document.getElementById('cat-name').value = '';
             document.getElementById('cat-desc').value = '';
+            const imgEl = document.getElementById('cat-image');
+            if (imgEl) imgEl.value = '';
             document.getElementById('cat-name').focus();
         }
 
@@ -123,11 +138,58 @@ require __DIR__ . '/includes/header.php';
             document.getElementById('category-modal').style.display = 'none';
         }
 
+        async function editCategoryIcon(catId, currentIcon) {
+            const nextIcon = prompt('Enter Emoji or FontAwesome icon (e.g. ⚡, 🪠, fa-solid fa-bolt):', currentIcon);
+            if (!nextIcon || !nextIcon.trim()) return;
+            try {
+                const res = await fetch(`${API_URL}?action=admin-update-category-icon`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ id: catId, icon: nextIcon.trim() })
+                });
+                const data = await res.json();
+                if (data.success) {
+                    showToast('Category icon updated! ✨');
+                    loadCategories();
+                } else {
+                    alert('Error: ' + data.message);
+                }
+            } catch (err) {
+                alert('Failed to update icon.');
+            }
+        }
+
+        function triggerCategoryImageUpload(catId) {
+            const input = document.createElement('input');
+            input.type = 'file';
+            input.accept = '.jpg,.jpeg,.png,.webp';
+            input.onchange = async () => {
+                if (!input.files || !input.files[0]) return;
+                const fd = new FormData();
+                fd.append('id', catId);
+                fd.append('image', input.files[0]);
+                try {
+                    const res = await fetch(`${API_URL}?action=admin-update-category-image`, { method: 'POST', body: fd });
+                    const data = await res.json();
+                    if (data.success) {
+                        showToast('Category image updated! 🖼️');
+                        loadCategories();
+                    } else {
+                        alert('Error: ' + data.message);
+                    }
+                } catch (err) {
+                    alert('Failed to upload image.');
+                }
+            };
+            input.click();
+        }
+
         async function submitNewCategory(e) {
             e.preventDefault();
             const name = document.getElementById('cat-name').value.trim();
             const icon = document.getElementById('cat-icon').value.trim() || '🛠️';
             const desc = document.getElementById('cat-desc').value.trim();
+            const imgFile = document.getElementById('cat-image').files[0];
 
             if (!name) {
                 alert('Please enter category name');
@@ -138,15 +200,16 @@ require __DIR__ . '/includes/header.php';
             btn.disabled = true;
             btn.innerText = 'Saving...';
 
+            const fd = new FormData();
+            fd.append('name', name);
+            fd.append('icon', icon);
+            fd.append('description', desc);
+            if (imgFile) fd.append('image', imgFile);
+
             try {
                 const res = await fetch(`${API_URL}?action=admin-add-category`, {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        name: name,
-                        icon: icon,
-                        description: desc
-                    })
+                    body: fd
                 });
 
                 const data = await res.json();
@@ -164,6 +227,15 @@ require __DIR__ . '/includes/header.php';
                 btn.disabled = false;
                 btn.innerText = 'Save Category';
             }
+        }
+
+        async function toggleCategoryStatus(id) {
+            await fetch(`${API_URL}?action=admin-toggle-category`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ id })
+            });
+            loadCategories();
         }
 
         async function deleteCategory(id, name) {

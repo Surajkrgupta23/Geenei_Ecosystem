@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../jobs/presentation/provider_jobs_screen.dart';
 import 'package:flutter/services.dart';
 import 'package:dio/dio.dart';
 import '../../../core/constants/colors.dart';
@@ -27,6 +28,43 @@ class _DashboardScreenState extends State<DashboardScreen> {
   Map<String, dynamic>? _cachedProvider;
   bool _isLoading = true;
   DateTime? _lastBackPressAt;
+
+  Widget _buildDashboardNavTab({
+    required IconData icon,
+    required String label,
+    required bool isActive,
+    required VoidCallback onTap,
+  }) {
+    const activeColor = Color(0xFFFF5E00);
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        decoration: BoxDecoration(
+          color: isActive ? const Color(0xFFFFF0E6) : Colors.transparent,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, color: isActive ? activeColor : const Color(0xFF64748B), size: 22),
+            const SizedBox(height: 3),
+            Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: isActive ? FontWeight.w700 : FontWeight.w500,
+                color: isActive ? activeColor : const Color(0xFF64748B),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 
   void _handleBackPressed() {
     final now = DateTime.now();
@@ -143,6 +181,65 @@ class _DashboardScreenState extends State<DashboardScreen> {
       },
       child: Scaffold(
       backgroundColor: Colors.white,
+      bottomNavigationBar: Container(
+        decoration: const BoxDecoration(
+          color: Colors.white,
+          border: Border(top: BorderSide(color: Color(0xFFE2E8F0), width: 1)),
+          boxShadow: [
+            BoxShadow(
+              color: Color(0x12000000),
+              blurRadius: 12,
+              offset: Offset(0, -3),
+            ),
+          ],
+        ),
+        child: SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            child: Row(
+              children: [
+                Expanded(
+                  child: _buildDashboardNavTab(
+                    icon: Icons.home_rounded,
+                    label: 'होम (Home)',
+                    isActive: true,
+                    onTap: () {},
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: _buildDashboardNavTab(
+                    icon: Icons.work_outline_rounded,
+                    label: 'जॉब्स (Jobs)',
+                    isActive: false,
+                    onTap: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(builder: (_) => const ProviderJobsScreen()),
+                      );
+                    },
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: _buildDashboardNavTab(
+                    icon: Icons.person_outline_rounded,
+                    label: 'प्रोफ़ाइल (Profile)',
+                    isActive: false,
+                    onTap: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(builder: (_) => const ProfileScreen()),
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
       body: Container(
         width: double.infinity,
         height: double.infinity,
