@@ -8,9 +8,9 @@ echo ========================================================
 echo       GEENEI ECOSYSTEM - SPLIT APK BUILD MANAGER
 echo ========================================================
 echo.
-echo   1. Build Service Provider Split APK (arm64 -> root)
-echo   2. Build Geenie Customer Split APK (arm64 -> root)
-echo   3. Build Geenie-PACS Split APK (arm64 -> root)
+echo   1. Build Service Provider Split APK (arm64 to root)
+echo   2. Build Geenie Customer Split APK (arm64 to root)
+echo   3. Build Geenie-PACS Split APK (arm64 to root)
 echo   4. Build Provider + Customer Split APKs (2 Apps)
 echo   5. Build ALL 3 Split APKs
 echo   6. Exit
