@@ -377,7 +377,7 @@ require __DIR__ . '/includes/header.php';
                     </div>
                 `;
             }
-            if (status === 'under_review') {
+            if (status === 'under_review' && step1) {
                 return `
                     ${wrapStart}
                         ${topRowStart}<span class="badge under_review">⏳ L2: Admin Review</span>${attemptPill}${topRowEnd}
@@ -410,13 +410,14 @@ require __DIR__ . '/includes/header.php';
             const attempt = Number(p.attempt_count || 1);
             const maxAttempts = Number(p.max_attempts || 3);
             let statusActions = '';
+            const hasStep1 = !!(p.active_request && p.active_request.step_1_pacs);
 
-            if (status === 'under_review') {
+            if (status === 'under_review' && hasStep1) {
                 statusActions = `
                     <button type="button" class="btn btn-approve" onclick="updateStatus(${p.id}, 'verified', 'Admin L2 Final Verification Approved')">✓ Approve</button>
                     <button type="button" class="btn btn-reject" onclick="updateStatus(${p.id}, 'rejected')">✕ Reject</button>
                 `;
-            } else if (status === 'pending_verification' || status === 'pending') {
+            } else if (status === 'pending_verification' || status === 'pending' || (status === 'under_review' && !hasStep1)) {
                 statusActions = `
                     <button type="button" class="btn btn-approve" style="background:#0D9488;" onclick="confirmOverrideApprove(${p.id})" title="Level 1 PACS check pending — override directly">⚡ Override</button>
                     <button type="button" class="btn btn-reject" onclick="updateStatus(${p.id}, 'rejected')">✕ Reject</button>
