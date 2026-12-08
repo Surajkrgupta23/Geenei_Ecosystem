@@ -475,6 +475,23 @@ try {
             ]);
             break;
 
+        case 'save-fcm-token':
+            $pacsId = (int)($inputData['pacs_id'] ?? 0);
+            $fcmToken = trim($inputData['fcm_token'] ?? '');
+            if ($pacsId <= 0 || $fcmToken === '') {
+                jsonOut(false, 'pacs_id and fcm_token are required', null, null, 422);
+            }
+            $conn = Database::getConnection();
+            $colCheck = $conn->query("SHOW COLUMNS FROM `pacs` LIKE 'fcm_token'");
+            if ($colCheck && $colCheck->num_rows === 0) {
+                $conn->query("ALTER TABLE `pacs` ADD COLUMN `fcm_token` VARCHAR(255) NULL");
+            }
+            $stmt = $conn->prepare("UPDATE `pacs` SET `fcm_token` = ? WHERE `id` = ?");
+            $stmt->bind_param('si', $fcmToken, $pacsId);
+            $stmt->execute();
+            jsonOut(true, 'FCM token saved');
+            break;
+
         default:
             jsonOut(false, "Invalid PACS API endpoint: action='{$action}'", null, null, 404);
             break;

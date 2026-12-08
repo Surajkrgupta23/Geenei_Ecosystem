@@ -226,22 +226,30 @@ class FcmService {
      * Locate Firebase Service Account JSON file in config directory
      */
     private static function getServiceAccountConfig(): ?array {
-        $configDir = dirname(__DIR__, 2) . '/config';
-        $preferredFile = $configDir . '/firebase_service_account.json';
+        $candidateDirs = [
+            dirname(__DIR__, 3) . '/config', // backend/config/firebase_service_account.json
+            dirname(__DIR__, 2) . '/config',
+        ];
 
-        if (file_exists($preferredFile)) {
-            $json = json_decode(file_get_contents($preferredFile), true);
-            if (is_array($json) && !empty($json['client_email']) && !empty($json['private_key']) && !empty($json['project_id'])) {
-                return $json;
+        foreach ($candidateDirs as $configDir) {
+            if (!is_dir($configDir)) {
+                continue;
             }
-        }
+            $preferredFile = $configDir . '/firebase_service_account.json';
+            if (file_exists($preferredFile)) {
+                $json = json_decode(file_get_contents($preferredFile), true);
+                if (is_array($json) && !empty($json['client_email']) && !empty($json['private_key']) && !empty($json['project_id'])) {
+                    return $json;
+                }
+            }
 
-        // Scan for any service account JSON matching firebase credentials
-        $files = glob($configDir . '/*.json') ?: [];
-        foreach ($files as $file) {
-            $json = json_decode(file_get_contents($file), true);
-            if (is_array($json) && !empty($json['client_email']) && !empty($json['private_key']) && !empty($json['project_id'])) {
-                return $json;
+            // Scan for any service account JSON matching firebase credentials
+            $files = glob($configDir . '/*.json') ?: [];
+            foreach ($files as $file) {
+                $json = json_decode(file_get_contents($file), true);
+                if (is_array($json) && !empty($json['client_email']) && !empty($json['private_key']) && !empty($json['project_id'])) {
+                    return $json;
+                }
             }
         }
 
@@ -414,7 +422,7 @@ class FcmService {
     }
 
     private static function log(string $msg): void {
-        $logDir = dirname(__DIR__, 2) . '/logs';
+        $logDir = dirname(__DIR__, 3) . '/logs';
         if (!is_dir($logDir)) {
             @mkdir($logDir, 0755, true);
         }

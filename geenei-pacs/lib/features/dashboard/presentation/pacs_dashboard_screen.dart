@@ -1,3 +1,4 @@
+import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import '../../../core/config/app_config.dart';
@@ -44,6 +45,23 @@ class _PacsDashboardScreenState extends State<PacsDashboardScreen> {
   void initState() {
     super.initState();
     _loadDashboardData();
+    _registerPacsFcmToken();
+  }
+
+  Future<void> _registerPacsFcmToken() async {
+    try {
+      final messaging = FirebaseMessaging.instance;
+      await messaging.requestPermission();
+      final token = await messaging.getToken();
+      final pacsId = await ApiClient.getPacsId();
+      if (token != null && token.isNotEmpty && pacsId != null && pacsId.isNotEmpty) {
+        await ApiClient.dio.post(
+          AppConfig.baseUrl,
+          queryParameters: {'action': 'save-fcm-token'},
+          data: {'pacs_id': pacsId, 'fcm_token': token},
+        );
+      }
+    } catch (_) {}
   }
 
   Future<void> _loadDashboardData() async {

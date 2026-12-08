@@ -358,6 +358,28 @@ class AuthController {
                 'city'     => $city,
             ];
 
+            // Send Push Notification to assigned PACS (if fcm_token is registered)
+            if (!empty($pacsId)) {
+                try {
+                    require_once __DIR__ . '/../Helpers/FcmService.php';
+                    $db = Database::getConnection();
+                    $pStmt = $db->prepare("SELECT fcm_token FROM pacs WHERE id = ? LIMIT 1");
+                    if ($pStmt) {
+                        $pStmt->bind_param('i', $pacsId);
+                        $pStmt->execute();
+                        $pRow = $pStmt->get_result()->fetch_assoc();
+                        if (!empty($pRow['fcm_token'])) {
+                            FcmService::sendToDevice(
+                                $pRow['fcm_token'],
+                                'नया पार्टनर रजिस्ट्रेशन!',
+                                "{$name} ({$phone}) ने आपकी समिति में रजिस्ट्रेशन किया है।",
+                                ['type' => 'new_partner_registration', 'provider_id' => (string)$providerId]
+                            );
+                        }
+                    }
+                } catch (Throwable $e) {}
+            }
+
             // Render Partner Welcome Template from DB
             $partnerTpl = $tplModel->render(
                 'registration_submitted',

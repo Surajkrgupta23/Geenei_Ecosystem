@@ -1,17 +1,19 @@
-import 'package:firebase_core/firebase_core.dart';
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'core/config/app_config.dart';
 import 'core/network/api_client.dart';
+import 'core/services/firebase_service.dart';
 import 'core/widgets/gennie_logo_loader.dart';
 import 'features/auth/presentation/pacs_login_screen.dart';
 import 'features/dashboard/presentation/pacs_dashboard_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  try {
-    await Firebase.initializeApp();
-  } catch (_) {}
+  await AppFirebaseService.initializeCore();
   runApp(const PacsApp());
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    unawaited(AppFirebaseService.initializeDeferred());
+  });
 }
 
 class PacsApp extends StatefulWidget {
@@ -53,6 +55,7 @@ class _PacsAppState extends State<PacsApp> {
     return MaterialApp(
       title: AppConfig.appName,
       debugShowCheckedModeBanner: false,
+      navigatorObservers: AppFirebaseService.navigatorObservers,
       theme: ThemeData(
         fontFamily: 'Plus Jakarta Sans',
         colorScheme: ColorScheme.fromSeed(

@@ -1,17 +1,15 @@
+import 'dart:async';
 import 'dart:convert';
-import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'core/app_config.dart';
-import 'firebase_options.dart';
 import 'screens/home_screen.dart';
 import 'screens/login_screen.dart';
+import 'services/firebase_service.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  try {
-    await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
-  } catch (_) {}
+  await AppFirebaseService.initializeCore();
   final prefs = await SharedPreferences.getInstance();
   final saved = prefs.getString('customer_json');
   Map<String, dynamic>? customer;
@@ -19,6 +17,9 @@ Future<void> main() async {
     customer = jsonDecode(saved) as Map<String, dynamic>;
   }
   runApp(GeeniApp(initialCustomer: customer));
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    unawaited(AppFirebaseService.initializeDeferred());
+  });
 }
 
 class GeeniApp extends StatelessWidget {
@@ -30,6 +31,7 @@ class GeeniApp extends StatelessWidget {
     return MaterialApp(
       title: 'Geenei - Book Services',
       debugShowCheckedModeBanner: false,
+      navigatorObservers: AppFirebaseService.navigatorObservers,
       theme: ThemeData(
         useMaterial3: true,
         colorScheme: ColorScheme.fromSeed(

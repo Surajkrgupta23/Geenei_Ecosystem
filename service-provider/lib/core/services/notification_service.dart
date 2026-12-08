@@ -86,6 +86,7 @@ class NotificationService {
       }
 
       await _refreshFcmToken();
+      unawaited(ensureTokenSynced());
 
       // Subscribe all Android devices to broadcast topics for ALL-user campaigns.
       unawaited(ensureBroadcastTopicsSubscribed());
