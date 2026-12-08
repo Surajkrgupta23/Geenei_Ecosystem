@@ -3,216 +3,581 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Geenei Ecosystem — Step-by-Step Business Logic</title>
+    <title>Geenei Ecosystem — Business Logic &amp; System Architecture</title>
     <style>
+        :root {
+            --primary: #FF5E00;
+            --primary-soft: #FFF1E8;
+            --primary-border: #FFD8BF;
+            --bg: #F8FAFC;
+            --surface: #FFFFFF;
+            --text: #0F172A;
+            --muted: #64748B;
+            --border: #E2E8F0;
+            --success: #10B981;
+            --success-soft: #ECFDF5;
+            --blue: #2563EB;
+            --blue-soft: #EFF6FF;
+            --amber: #D97706;
+            --amber-soft: #FFFBEB;
+            --purple: #7C3AED;
+            --purple-soft: #F5F3FF;
+        }
         * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-        body { background: #0F172A; color: #E2E8F0; line-height: 1.6; padding: 32px 20px; }
-        .wrap { max-width: 960px; margin: 0 auto; }
-        .top-bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; flex-wrap: wrap; gap: 12px; }
-        h1 { font-size: 26px; color: #fff; }
-        a.back { color: #FF5E00; text-decoration: none; font-weight: 600; background: rgba(255,94,0,0.12); padding: 8px 14px; border-radius: 8px; }
-        .tabs { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 20px; }
+        body { background: var(--bg); color: var(--text); line-height: 1.55; padding: 28px 18px 60px; }
+        .wrap { max-width: 1120px; margin: 0 auto; }
+
+        /* Hero Header */
+        .hero {
+            background: linear-gradient(135deg, #FFFFFF 0%, #FFF6F0 100%);
+            border: 1px solid var(--primary-border);
+            border-radius: 22px;
+            padding: 26px 28px;
+            margin-bottom: 22px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 16px;
+            box-shadow: 0 8px 24px rgba(15, 23, 42, 0.04);
+        }
+        .hero-badge {
+            display: inline-block;
+            background: var(--primary-soft);
+            color: var(--primary);
+            font-size: 11.5px;
+            font-weight: 800;
+            letter-spacing: 0.6px;
+            text-transform: uppercase;
+            padding: 4px 10px;
+            border-radius: 999px;
+            margin-bottom: 8px;
+        }
+        .hero h1 { font-size: 26px; font-weight: 800; color: var(--text); letter-spacing: -0.4px; }
+        .hero p { color: var(--muted); font-size: 14px; margin-top: 4px; max-width: 680px; }
+        a.back-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: var(--surface);
+            color: var(--text);
+            text-decoration: none;
+            font-weight: 700;
+            font-size: 13.5px;
+            padding: 10px 16px;
+            border-radius: 12px;
+            border: 1px solid var(--border);
+            box-shadow: 0 2px 8px rgba(15,23,42,0.04);
+            transition: all 0.2s;
+        }
+        a.back-btn:hover { border-color: var(--primary); color: var(--primary); }
+
+        /* Quick Architecture Strip */
+        .kpi-strip {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 14px;
+            margin-bottom: 22px;
+        }
+        .kpi-card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 16px 18px;
+            box-shadow: 0 2px 10px rgba(15,23,42,0.03);
+        }
+        .kpi-label { font-size: 11px; font-weight: 800; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; }
+        .kpi-val { font-size: 16.5px; font-weight: 800; color: var(--text); margin-top: 4px; }
+        .kpi-sub { font-size: 12.5px; color: var(--muted); margin-top: 2px; }
+
+        /* Tabs */
+        .tabs {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin-bottom: 20px;
+            background: var(--surface);
+            padding: 8px;
+            border-radius: 16px;
+            border: 1px solid var(--border);
+        }
         .tab-btn {
-            padding: 10px 18px;
-            border-radius: 10px;
-            border: 1px solid rgba(255,255,255,0.12);
-            background: rgba(255,255,255,0.04);
-            color: #CBD5E1;
-            font-size: 14px;
-            font-weight: 600;
+            flex: 1;
+            min-width: 170px;
+            padding: 11px 16px;
+            border-radius: 11px;
+            border: none;
+            background: transparent;
+            color: var(--muted);
+            font-size: 13.5px;
+            font-weight: 700;
             cursor: pointer;
             transition: all 0.2s;
         }
-        .tab-btn.active { background: #FF5E00; border-color: #FF5E00; color: #fff; }
-        .tab-panel { display: none; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); border-radius: 14px; padding: 24px; }
-        .tab-panel.active { display: block; }
-        .tab-panel h2 { color: #FF5E00; font-size: 20px; margin-bottom: 16px; }
-        .step-list { display: flex; flex-direction: column; gap: 12px; }
-        .step-card {
-            display: flex;
-            gap: 14px;
-            align-items: flex-start;
-            background: rgba(15, 23, 42, 0.65);
-            border: 1px solid rgba(255,255,255,0.08);
-            border-radius: 10px;
-            padding: 14px 16px;
+        .tab-btn:hover { background: var(--bg); color: var(--text); }
+        .tab-btn.active {
+            background: var(--primary);
+            color: #fff;
+            box-shadow: 0 4px 12px rgba(255, 94, 0, 0.25);
         }
-        .step-num {
-            min-width: 72px;
-            text-align: center;
+
+        .tab-panel { display: none; }
+        .tab-panel.active { display: block; animation: fadeIn 0.22s ease; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+
+        /* Section Card */
+        .section-card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 20px;
+            padding: 24px;
+            margin-bottom: 18px;
+            box-shadow: 0 4px 16px rgba(15, 23, 42, 0.03);
+        }
+        .section-head {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-bottom: 18px;
+            padding-bottom: 14px;
+            border-bottom: 1px solid var(--border);
+        }
+        .section-head h2 { font-size: 19px; font-weight: 800; color: var(--text); }
+        .section-head span { font-size: 12.5px; color: var(--muted); font-weight: 600; }
+
+        /* Visual Flow Grid */
+        .flow-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+            gap: 14px;
+        }
+        .flow-card {
+            background: #FAFCFF;
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 16px 18px;
+            transition: transform 0.15s, border-color 0.15s;
+        }
+        .flow-card:hover { transform: translateY(-2px); border-color: var(--primary-border); }
+        .flow-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+        .step-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
             padding: 4px 10px;
             border-radius: 999px;
-            background: rgba(255,94,0,0.18);
-            color: #FF8A4C;
-            font-size: 12px;
-            font-weight: 700;
+            background: var(--primary-soft);
+            color: var(--primary);
+            font-size: 11.5px;
+            font-weight: 800;
         }
-        .step-text strong { color: #fff; display: block; margin-bottom: 2px; font-size: 15px; }
-        .step-text span { color: #CBD5E1; font-size: 13.5px; }
+        .tag {
+            font-size: 11px;
+            font-weight: 700;
+            padding: 3px 8px;
+            border-radius: 6px;
+            background: var(--blue-soft);
+            color: var(--blue);
+        }
+        .tag.green { background: var(--success-soft); color: var(--success); }
+        .tag.amber { background: var(--amber-soft); color: var(--amber); }
+        .tag.purple { background: var(--purple-soft); color: var(--purple); }
+        .flow-card h3 { font-size: 15.5px; font-weight: 800; color: var(--text); margin-bottom: 6px; }
+        .flow-card p { font-size: 13.5px; color: var(--muted); }
+        code {
+            background: #F1F5F9;
+            padding: 1px 6px;
+            border-radius: 5px;
+            font-size: 12px;
+            color: #0F172A;
+            font-family: Consolas, Monaco, monospace;
+        }
+
+        /* Status Pipeline */
+        .pipeline {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-top: 6px;
+        }
+        .pipe-node {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 10px 14px;
+            text-align: center;
+            min-width: 118px;
+        }
+        .pipe-node strong { display: block; font-size: 12.5px; color: var(--text); }
+        .pipe-node span { font-size: 11px; color: var(--muted); }
+        .pipe-node.highlight { border-color: var(--success); background: var(--success-soft); }
+        .pipe-node.highlight strong { color: #065F46; }
+        .pipe-arrow { color: var(--primary); font-weight: 900; font-size: 16px; }
+
+        /* 4-Layer Engine Box */
+        .layer-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 14px;
+        }
+        .layer-box {
+            border-radius: 16px;
+            padding: 16px;
+            border: 1px solid var(--border);
+            background: var(--surface);
+        }
+        .layer-num {
+            width: 28px;
+            height: 28px;
+            border-radius: 8px;
+            background: var(--primary);
+            color: #fff;
+            font-weight: 800;
+            font-size: 13px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 10px;
+        }
+        .layer-box h4 { font-size: 14.5px; font-weight: 800; margin-bottom: 4px; }
+        .layer-box p { font-size: 13px; color: var(--muted); }
+
+        .split-box {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 16px;
+        }
+        .info-callout {
+            background: var(--primary-soft);
+            border: 1px solid var(--primary-border);
+            border-radius: 14px;
+            padding: 14px 16px;
+            font-size: 13.5px;
+            color: #7C2D12;
+            margin-top: 14px;
+        }
     </style>
 </head>
 <body>
     <div class="wrap">
-        <div class="top-bar">
-            <h1>Geenei Ecosystem — Step-by-Step Logic</h1>
-            <a href="./index.html" class="back">&larr; Back to Portal</a>
+        <!-- Hero -->
+        <div class="hero">
+            <div>
+                <div class="hero-badge">Geenei Platform Blueprint</div>
+                <h1>Business Logic &amp; Live Service Flow</h1>
+                <p>Customer App, Service Provider App, PACS Verification, aur Central Admin ke actual codebase par aadharit end-to-end operational rules.</p>
+            </div>
+            <a href="./index.html" class="back-btn">&larr; Back to Portal</a>
         </div>
 
+        <!-- High-level Rules Strip -->
+        <div class="kpi-strip">
+            <div class="kpi-card">
+                <div class="kpi-label">Checkout Rule</div>
+                <div class="kpi-val">1 Service / Booking</div>
+                <div class="kpi-sub">Seva Lagat + GST % snapshot in <code>booking_items</code></div>
+            </div>
+            <div class="kpi-card">
+                <div class="kpi-label">Slot Window (IST)</div>
+                <div class="kpi-val">09:00 AM – 07:00 PM</div>
+                <div class="kpi-sub"><code>Asia/Kolkata</code> timezone; past hours auto-skip</div>
+            </div>
+            <div class="kpi-card">
+                <div class="kpi-label">Partner Matching</div>
+                <div class="kpi-val">4-Layer Radius Engine</div>
+                <div class="kpi-sub">Haversine km &le; partner's <code>service_radius</code></div>
+            </div>
+            <div class="kpi-card">
+                <div class="kpi-label">Live Tracking</div>
+                <div class="kpi-val">Firestore + OpenStreetMap</div>
+                <div class="kpi-sub">0 PHP load; streams only during <code>on_the_way</code></div>
+            </div>
+        </div>
+
+        <!-- Tabs -->
         <div class="tabs">
-            <button class="tab-btn active" onclick="openTab('customer', this)">🛍️ Customer App (Geenie)</button>
-            <button class="tab-btn" onclick="openTab('provider', this)">🛠️ Service Provider App</button>
-            <button class="tab-btn" onclick="openTab('admin', this)">📊 Admin Portal &amp; PACS</button>
+            <button class="tab-btn active" onclick="openTab('customer', this)">🛍️ Customer Journey</button>
+            <button class="tab-btn" onclick="openTab('provider', this)">🛠️ Partner Journey</button>
+            <button class="tab-btn" onclick="openTab('pacs', this)">🏛️ PACS</button>
+            <button class="tab-btn" onclick="openTab('admin', this)">📊 Admin</button>
         </div>
 
-        <!-- TAB 1: CUSTOMER APP -->
+        <!-- TAB 1: CUSTOMER -->
         <div id="tab-customer" class="tab-panel active">
-            <h2>Customer App — Step-by-Step Booking Flow</h2>
-            <div class="step-list">
-                <div class="step-card">
-                    <div class="step-num">Login</div>
-                    <div class="step-text">
-                        <strong>Login / Register</strong>
-                        <span>Customer logs in or creates an account using mobile number &amp; password.</span>
-                    </div>
+            <div class="section-card">
+                <div class="section-head">
+                    <h2>Customer App (Geenie) — Booking, Live Tracking &amp; Review</h2>
+                    <span><code>services_backend/api/index.php</code></span>
                 </div>
-                <div class="step-card">
-                    <div class="step-num">Step 1</div>
-                    <div class="step-text">
-                        <strong>Select Category</strong>
-                        <span>Customer chooses a service category (e.g., Electrician, Plumber, Home Cleaning).</span>
+                <div class="flow-grid">
+                    <div class="flow-card">
+                        <div class="flow-top">
+                            <span class="step-pill">Step 1</span>
+                            <span class="tag">Auth &amp; Addresses</span>
+                        </div>
+                        <h3>Login &amp; Saved Service Address</h3>
+                        <p>Customer mobile number + password se login/register karta hai. Saved addresses (<code>customer_addresses</code>) ya GPS Location Picker se address + <code>latitude/longitude</code> select karta hai.</p>
                     </div>
-                </div>
-                <div class="step-card">
-                    <div class="step-num">Step 2</div>
-                    <div class="step-text">
-                        <strong>Select Service</strong>
-                        <span>Inside the category, customer selects a single service from the rate card (one service per booking).</span>
+                    <div class="flow-card">
+                        <div class="flow-top">
+                            <span class="step-pill">Step 2</span>
+                            <span class="tag">Single Service</span>
+                        </div>
+                        <h3>Category &amp; Rate Card Selection</h3>
+                        <p>Category (jaise Electrician, Plumber) ke andar rate card se ek service chunta hai. Ek booking me ek service hoti hai — image, description aur fixed price ke saath.</p>
                     </div>
-                </div>
-                <div class="step-card">
-                    <div class="step-num">Step 3</div>
-                    <div class="step-text">
-                        <strong>Select Address &amp; Check Slot Availability</strong>
-                        <span>Customer enters/picks service address (with lat/lng) and selects an available date &amp; time slot.</span>
+                    <div class="flow-card">
+                        <div class="flow-top">
+                            <span class="step-pill">Step 3</span>
+                            <span class="tag green">IST + Radius Check</span>
+                        </div>
+                        <h3>Date &amp; Available Slot Selection</h3>
+                        <p><code>booking-available-slots</code> API selected address ke coordinates aur date par 9 AM–7 PM ke sirf wahi slots dikhati hai jahan koi verified partner apne radius me free ho.</p>
                     </div>
-                </div>
-                <div class="step-card">
-                    <div class="step-num">Step 4</div>
-                    <div class="step-text">
-                        <strong>Confirm Booking (OTP Generated)</strong>
-                        <span>Booking is created with price snapshot in <code>booking_items</code>, tax calculation, and a 4-digit <code>start_otp</code>.</span>
+                    <div class="flow-card">
+                        <div class="flow-top">
+                            <span class="step-pill">Step 4</span>
+                            <span class="tag">Price Lock + OTP</span>
+                        </div>
+                        <h3>Checkout (Seva Lagat + Booking Shulk)</h3>
+                        <p>Booking confirm par <code>base_price</code> + GST (<code>tax_percentage%</code>) lock hota hai, 4-digit <code>start_otp</code> banta hai, aur nearest free partner auto-assign hokar FCM push pata hai.</p>
                     </div>
-                </div>
-                <div class="step-card">
-                    <div class="step-num">Step 5</div>
-                    <div class="step-text">
-                        <strong>Live Tracking &amp; Share Start OTP</strong>
-                        <span>Customer tracks provider status (Assigned &rarr; On The Way &rarr; Arrived) and shares the 4-digit OTP to start work.</span>
+                    <div class="flow-card">
+                        <div class="flow-top">
+                            <span class="step-pill">Step 5</span>
+                            <span class="tag green">Firestore Map</span>
+                        </div>
+                        <h3>Live OpenStreetMap Tracking &amp; OTP</h3>
+                        <p>Customer step timeline aur OpenStreetMap par partner ka live bike pin, distance (km) aur ETA (~25 km/h) dekhta hai. Partner pahunchne par 4-digit <code>start_otp</code> batata hai.</p>
                     </div>
-                </div>
-                <div class="step-card">
-                    <div class="step-num">Step 6</div>
-                    <div class="step-text">
-                        <strong>Payment &amp; Review</strong>
-                        <span>After job completion, customer pays via Cash/UPI and submits a rating &amp; review.</span>
+                    <div class="flow-card">
+                        <div class="flow-top">
+                            <span class="step-pill">Step 6</span>
+                            <span class="tag amber">Completed Only</span>
+                        </div>
+                        <h3>Post-Completion Star Rating</h3>
+                        <p>Customer payment status update nahi karta — jab booking <code>completed</code> hoti hai, tabhi star rating aur review (<code>provider_reviews</code>) submit karne ka card khulta hai.</p>
                     </div>
                 </div>
             </div>
         </div>
 
-        <!-- TAB 2: SERVICE PROVIDER APP -->
+        <!-- TAB 2: PROVIDER -->
         <div id="tab-provider" class="tab-panel">
-            <h2>Service Provider App — Step-by-Step Partner Flow</h2>
-            <div class="step-list">
-                <div class="step-card">
-                    <div class="step-num">Login</div>
-                    <div class="step-text">
-                        <strong>Partner Register / Login</strong>
-                        <span>Provider registers with personal info, PACS area, bank details, and KYC documents (Aadhaar/PAN).</span>
-                    </div>
+            <div class="section-card">
+                <div class="section-head">
+                    <h2>Service Provider App — Onboarding, Job State Machine &amp; GPS</h2>
+                    <span><code>provider_backend/app/Controllers/ProviderController.php</code></span>
                 </div>
-                <div class="step-card">
-                    <div class="step-num">Step 1</div>
-                    <div class="step-text">
-                        <strong>2-Step Verification (PACS &rarr; Admin)</strong>
-                        <span>Application goes through Level 1 (PACS) and Level 2 (Central Admin) approval (max 3 attempts).</span>
+                <div class="flow-grid">
+                    <div class="flow-card">
+                        <div class="flow-top">
+                            <span class="step-pill">Onboarding</span>
+                            <span class="tag amber">Max 3 Attempts</span>
+                        </div>
+                        <h3>KYC, Skill &amp; Radius Setup</h3>
+                        <p>Partner apna skill category, GPS coordinates, <code>service_radius</code> (default 15 km), District/Tehsil/Block/PACS, bank details aur documents (Aadhaar/PAN) upload karta hai.</p>
                     </div>
-                </div>
-                <div class="step-card">
-                    <div class="step-num">Step 2</div>
-                    <div class="step-text">
-                        <strong>View Assigned Jobs</strong>
-                        <span>Approved provider opens <strong>My Jobs</strong> to see bookings assigned to them with customer &amp; address details.</span>
+                    <div class="flow-card">
+                        <div class="flow-top">
+                            <span class="step-pill">Alert</span>
+                            <span class="tag green">FCM HTTP v1</span>
+                        </div>
+                        <h3>Instant Job Allotment Push</h3>
+                        <p>Auto-assign hote hi <code>FcmService::sendToDevice()</code> partner ke <code>fcm_token</code> par notification bhejta hai (booking code, category, date, slot time, amount aur address ke saath).</p>
                     </div>
-                </div>
-                <div class="step-card">
-                    <div class="step-num">Step 3</div>
-                    <div class="step-text">
-                        <strong>Accept or Reject Job</strong>
-                        <span>Provider accepts the assigned booking (status &rarr; <code>accepted</code>) or declines it.</span>
+                    <div class="flow-card">
+                        <div class="flow-top">
+                            <span class="step-pill">Action 1</span>
+                            <span class="tag">assigned &rarr; accepted</span>
+                        </div>
+                        <h3>Accept or Reject Job</h3>
+                        <p>Partner <strong>My Jobs</strong> me job <code>accept</code> karta hai (ya <code>reject</code> karne par booking <code>cancelled</code> hokar slot free ho jata hai).</p>
                     </div>
-                </div>
-                <div class="step-card">
-                    <div class="step-num">Step 4</div>
-                    <div class="step-text">
-                        <strong>On The Way &rarr; Arrived</strong>
-                        <span>Provider updates live status to <code>on_the_way</code> while travelling and <code>arrived</code> upon reaching customer location.</span>
+                    <div class="flow-card">
+                        <div class="flow-top">
+                            <span class="step-pill">Action 2</span>
+                            <span class="tag green">Auto GPS Stream</span>
+                        </div>
+                        <h3>On The Way &rarr; Arrived</h3>
+                        <p><strong>On The Way</strong> dabate hi <code>LiveTrackingService</code> har 10m movement par Firestore me GPS bhejta hai. <strong>Arrived</strong> dabate hi GPS stream auto-stop ho jati hai.</p>
                     </div>
-                </div>
-                <div class="step-card">
-                    <div class="step-num">Step 5</div>
-                    <div class="step-text">
-                        <strong>Verify Start OTP &amp; Start Job</strong>
-                        <span>Provider enters customer's 4-digit <code>start_otp</code> to unlock and start the job (<code>in_progress</code>).</span>
+                    <div class="flow-card">
+                        <div class="flow-top">
+                            <span class="step-pill">Action 3</span>
+                            <span class="tag purple">4-Digit OTP Gate</span>
+                        </div>
+                        <h3>Verify Start OTP &rarr; In Progress</h3>
+                        <p><code>arrived</code> status par customer ka 4-digit <code>start_otp</code> verify karne par hi job <code>in_progress</code> hoti hai aur <code>started_at</code> timestamp save hota hai.</p>
                     </div>
-                </div>
-                <div class="step-card">
-                    <div class="step-num">Step 6</div>
-                    <div class="step-text">
-                        <strong>Complete Job</strong>
-                        <span>Once work is done, provider marks the job as <code>completed</code>.</span>
+                    <div class="flow-card">
+                        <div class="flow-top">
+                            <span class="step-pill">Action 4</span>
+                            <span class="tag green">in_progress &rarr; completed</span>
+                        </div>
+                        <h3>Complete Job</h3>
+                        <p>Kaam poora hone par partner <strong>Complete Job</strong> dabata hai, <code>completed_at</code> save hota hai, aur customer ke liye review unlock ho jata hai.</p>
                     </div>
                 </div>
             </div>
         </div>
 
-        <!-- TAB 3: ADMIN & PACS -->
+        <!-- TAB 3: PACS -->
+        <div id="tab-pacs" class="tab-panel">
+            <div class="section-card">
+                <div class="section-head">
+                    <h2>PACS Portal — Local Society Level-1 Scrutiny</h2>
+                    <span><code>pacs-backend/api/index.php</code></span>
+                </div>
+                <div class="flow-grid">
+                    <div class="flow-card">
+                        <div class="flow-top">
+                            <span class="step-pill">Step 1</span>
+                            <span class="tag">Society Login</span>
+                        </div>
+                        <h3>Area-Scoped Partner Queue</h3>
+                        <p>PACS society login (<code>pacs-society-login</code>) ke baad officer ko sirf uske District, Tehsil, Block aur PACS ID se jude partners ki list dikhti hai.</p>
+                    </div>
+                    <div class="flow-card">
+                        <div class="flow-top">
+                            <span class="step-pill">Step 2</span>
+                            <span class="tag amber">Doc Gate</span>
+                        </div>
+                        <h3>Document-by-Document Verification</h3>
+                        <p><code>pacs-verify-document</code> ke zariye PACS har uploaded KYC document (Aadhaar, PAN, Photo, etc.) ko individually <code>verified</code> ya <code>rejected</code> mark karta hai.</p>
+                    </div>
+                    <div class="flow-card">
+                        <div class="flow-top">
+                            <span class="step-pill">Step 3</span>
+                            <span class="tag green">Strict Forward Rule</span>
+                        </div>
+                        <h3>Forward for Interview (<code>under_review</code>)</h3>
+                        <p>System tabhi <code>under_review</code> allow karta hai jab <strong>sabhi uploaded documents verified</strong> hon aur PACS officer ne remark/reason bhara ho.</p>
+                    </div>
+                    <div class="flow-card">
+                        <div class="flow-top">
+                            <span class="step-pill">Step 4</span>
+                            <span class="tag">Rejection &amp; Reapply</span>
+                        </div>
+                        <h3>Reject with Reason</h3>
+                        <p>Kami milne par PACS <code>rejected</code> + reason save karta hai. Partner apni app se documents sudhar kar dobara apply (<code>reapply-verification</code>) kar sakta hai.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- TAB 4: ADMIN (includes Matching & Live Tracking) -->
         <div id="tab-admin" class="tab-panel">
-            <h2>Admin Portal &amp; PACS — Step-by-Step Operations</h2>
-            <div class="step-list">
-                <div class="step-card">
-                    <div class="step-num">Login</div>
-                    <div class="step-text">
-                        <strong>Admin / PACS Login</strong>
-                        <span>Authorized staff logs into Central Admin Portal or PACS panel.</span>
+            <div class="section-card">
+                <div class="section-head">
+                    <h2>Central Admin Portal — Approval, Catalog &amp; Operations</h2>
+                    <span><code>backend/admin/</code> &amp; <code>provider_backend/api/index.php</code></span>
+                </div>
+                <div class="split-box">
+                    <div class="flow-card">
+                        <div class="flow-top">
+                            <span class="step-pill">Admin Level 2</span>
+                            <span class="tag green">Final Activation</span>
+                        </div>
+                        <h3>Partner Final Approval</h3>
+                        <p>Central Admin <code>under_review</code> partners ke KYC aur bank details check karke <code>verified</code> mark karta hai, aur partner ko FCM status notification jata hai.</p>
+                    </div>
+                    <div class="flow-card">
+                        <div class="flow-top">
+                            <span class="step-pill">Catalog &amp; Audit</span>
+                            <span class="tag amber">Price History</span>
+                        </div>
+                        <h3>Categories, Services &amp; Price Logs</h3>
+                        <p>Admin categories, images, service prices aur GST % manage karta hai. Har price change append-only <code>service_price_logs</code> me record hota hai.</p>
+                    </div>
+                    <div class="flow-card">
+                        <div class="flow-top">
+                            <span class="step-pill">Availability Checker</span>
+                            <span class="tag">Diagnostic Tool</span>
+                        </div>
+                        <h3>Live Slot &amp; Radius Inspector</h3>
+                        <p>Admin kisi bhi category, lat/lng preset aur date ke liye check kar sakta hai ki kitne slots open hain, Auto-Assign #1 kaun hoga, aur kaun radius se bahar hai.</p>
+                    </div>
+                    <div class="flow-card">
+                        <div class="flow-top">
+                            <span class="step-pill">Bookings &amp; Alerts</span>
+                            <span class="tag purple">Monitoring</span>
+                        </div>
+                        <h3>Bookings &amp; Notification Templates</h3>
+                        <p>Admin sabhi bookings ka status, Start OTP, payment status aur customizable FCM notification templates manage karta hai.</p>
                     </div>
                 </div>
-                <div class="step-card">
-                    <div class="step-num">Step 1</div>
-                    <div class="step-text">
-                        <strong>PACS Level-1 Verification</strong>
-                        <span>Local PACS verifies provider's identity/interview and forwards to Admin.</span>
+            </div>
+
+            <div class="section-card">
+                <div class="section-head">
+                    <h2>4-Layer Smart Availability &amp; Auto-Assign Engine</h2>
+                    <span><code>Booking::getAvailableSlots()</code> &amp; <code>autoAssignProvider()</code></span>
+                </div>
+                <div class="layer-grid">
+                    <div class="layer-box">
+                        <div class="layer-num">1</div>
+                        <h4>Skill / Category Match</h4>
+                        <p><code>providers.category LIKE CONCAT('%', categories.name, '%')</code> se sirf matching skill wale partners filter hote hain.</p>
+                    </div>
+                    <div class="layer-box">
+                        <div class="layer-num">2</div>
+                        <h4>Verified &amp; GPS Ready</h4>
+                        <p>Partner <code>verification_status = 'verified'</code> hona aur valid <code>latitude / longitude</code> saved hona zaroori hai.</p>
+                    </div>
+                    <div class="layer-box">
+                        <div class="layer-num">3</div>
+                        <h4>Haversine Radius Check</h4>
+                        <p>Customer aur partner ke beech km distance nikalti hai: <code>distance_km &le; COALESCE(service_radius, 15)</code>.</p>
+                    </div>
+                    <div class="layer-box">
+                        <div class="layer-num">4</div>
+                        <h4>No Slot Overlap</h4>
+                        <p>Same <code>scheduled_date</code> aur <code>slot_hour</code> par partner ki koi active booking (<code>assigned</code> se <code>in_progress</code>) nahi honi chahiye.</p>
                     </div>
                 </div>
-                <div class="step-card">
-                    <div class="step-num">Step 2</div>
-                    <div class="step-text">
-                        <strong>Admin Level-2 Final Approval</strong>
-                        <span>Central Admin reviews KYC &amp; bank details and approves (or rejects/overrides) the provider.</span>
-                    </div>
+                <div class="info-callout">
+                    <strong>Winner Selection:</strong> Eligible free partners ko <code>ORDER BY distance_km ASC LIMIT 1</code> se sort karke sabse nazdeeki partner allot hota hai; koi na milne par status <code>pending_assign</code> rehta hai.
                 </div>
-                <div class="step-card">
-                    <div class="step-num">Step 3</div>
-                    <div class="step-text">
-                        <strong>Manage Categories &amp; Master Services</strong>
-                        <span>Admin configures categories, base prices, GST %, audit logs, and main + gallery images.</span>
-                    </div>
+            </div>
+
+            <div class="section-card">
+                <div class="section-head">
+                    <h2>Live Job Status &amp; GPS Tracking Lifecycle</h2>
+                    <span>Strict Backend State Transitions + Cloud Firestore Stream</span>
                 </div>
-                <div class="step-card">
-                    <div class="step-num">Step 4</div>
-                    <div class="step-text">
-                        <strong>Manage Bookings &amp; Payments</strong>
-                        <span>Admin monitors all bookings, inspects items/OTP, and updates booking or payment status.</span>
+                <div class="pipeline">
+                    <div class="pipe-node">
+                        <strong>Assigned</strong>
+                        <span>Auto-allot + FCM</span>
+                    </div>
+                    <div class="pipe-arrow">&rarr;</div>
+                    <div class="pipe-node">
+                        <strong>Accepted</strong>
+                        <span>Partner ready</span>
+                    </div>
+                    <div class="pipe-arrow">&rarr;</div>
+                    <div class="pipe-node highlight">
+                        <strong>On The Way</strong>
+                        <span>LIVE GPS &rarr; Map</span>
+                    </div>
+                    <div class="pipe-arrow">&rarr;</div>
+                    <div class="pipe-node">
+                        <strong>Arrived</strong>
+                        <span>GPS auto-stops</span>
+                    </div>
+                    <div class="pipe-arrow">&rarr;</div>
+                    <div class="pipe-node">
+                        <strong>In Progress</strong>
+                        <span>4-digit OTP gate</span>
+                    </div>
+                    <div class="pipe-arrow">&rarr;</div>
+                    <div class="pipe-node">
+                        <strong>Completed</strong>
+                        <span>Review unlocked</span>
                     </div>
                 </div>
             </div>
