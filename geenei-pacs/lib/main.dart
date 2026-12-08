@@ -1,3 +1,4 @@
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'core/config/app_config.dart';
 import 'core/network/api_client.dart';
@@ -5,8 +6,11 @@ import 'core/widgets/gennie_logo_loader.dart';
 import 'features/auth/presentation/pacs_login_screen.dart';
 import 'features/dashboard/presentation/pacs_dashboard_screen.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  try {
+    await Firebase.initializeApp();
+  } catch (_) {}
   runApp(const PacsApp());
 }
 
