@@ -8,7 +8,7 @@
 - **Centralized Core Backend**: **One single PHP REST API + MySQL Database** powering all 3 mobile apps and the Admin Panel.
 - **Admin Panel**: Located inside the backend (`backend/admin/`) to verify service providers, manage categories, and oversee operations.
 - **Client Applications (Multi-App Setup)**:
-  1. 📱 **App 1: `service-provider/`** (Currently Active — Flutter Dart for Android, iOS & Web)
+  1. 📱 **App 1: `geenei-provider/`** (Currently Active — Flutter Dart for Android, iOS & Web)
   2. 🔮 **App 2: `customer-app/`** (Future Customer Booking App)
   3. 🔮 **App 3: `third-app/`** (Future Delivery / Field Operations App)
 
@@ -17,7 +17,7 @@
 ### 2. Complete Folder Structure
 
 ```text
-d:\htdocs\CP-APPP\service-provider/  (Note: Root project directory, can be renamed anytime)
+d:\htdocs\CP-APPP\Geenei_Ecosystem/  (Note: Root project directory, can be renamed anytime)
 │
 ├── index.html                     # Root redirector to Flutter Web App
 ├── .gitignore                     # Git ignore rules
@@ -41,7 +41,7 @@ d:\htdocs\CP-APPP\service-provider/  (Note: Root project directory, can be renam
 │   └── database/
 │       └── schema.sql             # Shared MySQL Schema (`cooperative_clap`)
 │
-├── service-provider/              # ⭐ APP 1: SERVICE PROVIDER (Flutter Codebase)
+├── geenei-provider/               # ⭐ APP 1: SERVICE PROVIDER (Flutter Codebase)
 │   ├── pubspec.yaml               # Shared dependencies (Dio, Riverpod)
 │   ├── lib/
 │   │   ├── main.dart              # Single UI entry point (Android, iOS & Web)
@@ -62,7 +62,7 @@ d:\htdocs\CP-APPP\service-provider/  (Note: Root project directory, can be renam
 │
 ├── third-app/                     # 🔮 APP 3: DELIVERY / FIELD STAFF (To be added)
 │
-├── web/                           # Compiled Flutter Web release (Junction to service-provider\build\web)
+├── web/                           # Compiled Flutter Web release (Junction to geenei-provider\build\web)
 │   ├── index.html                 # Flutter Web production entry
 │   ├── flutter_bootstrap.js
 │   └── main.dart.js
@@ -104,8 +104,8 @@ sequenceDiagram
 
 | Component | Technology | URL / Path |
 | :--- | :--- | :--- |
-| **Central Admin Panel** | Core PHP + Web Dashboard | `http://localhost/CP-APPP/service-provider/backend/admin/` |
-| **Central REST API** | Core PHP JSON Router | `http://localhost/CP-APPP/service-provider/backend/api/index.php` |
-| **App 1 (Web View)** | Compiled Flutter Web | `http://localhost/CP-APPP/service-provider/` |
+| **Central Admin Panel** | Core PHP + Web Dashboard | `http://localhost/CP-APPP/Geenei_Ecosystem/backend/admin/` |
+| **Central REST API** | Core PHP JSON Router | `http://localhost/CP-APPP/Geenei_Ecosystem/backend/api/index.php` |
+| **App 1 (Web View)** | Compiled Flutter Web | `http://localhost/CP-APPP/Geenei_Ecosystem/` |
 | **App 1 (Android Simulator)**| Flutter Android | Running live on `Medium_Phone_API_37.0` |
 | **Database** | MySQL | Database: `cooperative_clap` |

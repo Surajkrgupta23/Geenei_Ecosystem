@@ -10,7 +10,7 @@ class AppConfig {
 
   // Single Live & Local Backend Config
   static const String liveBackendRoot = 'https://risingayodhya.com/cp_backend/';
-  static const String localBackendRoot = 'http://localhost/CP-APPP/service-provider/backend/';
+  static const String localBackendRoot = 'http://localhost/CP-APPP/Geenei_Ecosystem/backend/';
   static const String liveBaseUrl = '${liveBackendRoot}provider_backend/api/index.php';
   static const String localBaseUrl = '${localBackendRoot}provider_backend/api/index.php';
 

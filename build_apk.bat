@@ -28,7 +28,7 @@ goto MENU
 :APK_PROVIDER
 echo.
 echo [1/1] Building Service Provider Split Release APK...
-cd /d "%~dp0service-provider"
+cd /d "%~dp0geenei-provider"
 call flutter build apk --release --split-per-abi --obfuscate --split-debug-info=build/debug-info
 if exist "build\app\outputs\flutter-apk\app-arm64-v8a-release.apk" (
     copy /Y "build\app\outputs\flutter-apk\app-arm64-v8a-release.apk" "%~dp0geenei.serviceprovider.apk" >nul
@@ -70,7 +70,7 @@ goto MENU
 :APK_TWO
 echo.
 echo [1/2] Building Service Provider Split Release APK...
-cd /d "%~dp0service-provider"
+cd /d "%~dp0geenei-provider"
 call flutter build apk --release --split-per-abi --obfuscate --split-debug-info=build/debug-info
 if exist "build\app\outputs\flutter-apk\app-arm64-v8a-release.apk" (
     copy /Y "build\app\outputs\flutter-apk\app-arm64-v8a-release.apk" "%~dp0geenei.serviceprovider.apk" >nul
@@ -92,7 +92,7 @@ goto MENU
 :APK_ALL
 echo.
 echo [1/3] Building Service Provider Split Release APK...
-cd /d "%~dp0service-provider"
+cd /d "%~dp0geenei-provider"
 call flutter build apk --release --split-per-abi --obfuscate --split-debug-info=build/debug-info
 if exist "build\app\outputs\flutter-apk\app-arm64-v8a-release.apk" (
     copy /Y "build\app\outputs\flutter-apk\app-arm64-v8a-release.apk" "%~dp0geenei.serviceprovider.apk" >nul

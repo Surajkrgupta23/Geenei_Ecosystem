@@ -28,8 +28,8 @@ goto MENU
 :BUILD_PROVIDER
 echo.
 echo [1/1] Building Service Provider Web Release...
-cd /d "%~dp0service-provider"
-call flutter build web --release --base-href "/CP-APPP/service-provider/service-provider/build/web/"
+cd /d "%~dp0geenei-provider"
+call flutter build web --release --base-href "/CP-APPP/Geenei_Ecosystem/geenei-provider/build/web/"
 echo.
 echo Service Provider Web Build Complete!
 pause
@@ -39,7 +39,7 @@ goto MENU
 echo.
 echo [1/1] Building Geenie Customer Web Release...
 cd /d "%~dp0geenei"
-call flutter build web --release --base-href "/CP-APPP/service-provider/geenei/build/web/"
+call flutter build web --release --base-href "/CP-APPP/Geenei_Ecosystem/geenei/build/web/"
 echo.
 echo Geenie Customer Web Build Complete!
 pause
@@ -49,7 +49,7 @@ goto MENU
 echo.
 echo [1/1] Building Geenie-PACS Web Release...
 cd /d "%~dp0geenei-pacs"
-call flutter build web --release --base-href "/CP-APPP/service-provider/geenei-pacs/build/web/"
+call flutter build web --release --base-href "/CP-APPP/Geenei_Ecosystem/geenei-pacs/build/web/"
 echo.
 echo Geenie-PACS Web Build Complete!
 pause
@@ -58,12 +58,12 @@ goto MENU
 :BUILD_TWO
 echo.
 echo [1/2] Building Service Provider Web Release...
-cd /d "%~dp0service-provider"
-call flutter build web --release --base-href "/CP-APPP/service-provider/service-provider/build/web/"
+cd /d "%~dp0geenei-provider"
+call flutter build web --release --base-href "/CP-APPP/Geenei_Ecosystem/geenei-provider/build/web/"
 echo.
 echo [2/2] Building Geenie Customer Web Release...
 cd /d "%~dp0geenei"
-call flutter build web --release --base-href "/CP-APPP/service-provider/geenei/build/web/"
+call flutter build web --release --base-href "/CP-APPP/Geenei_Ecosystem/geenei/build/web/"
 echo.
 echo Provider + Customer Web Builds Complete!
 pause
@@ -72,16 +72,16 @@ goto MENU
 :BUILD_ALL
 echo.
 echo [1/3] Building Service Provider Web Release...
-cd /d "%~dp0service-provider"
-call flutter build web --release --base-href "/CP-APPP/service-provider/service-provider/build/web/"
+cd /d "%~dp0geenei-provider"
+call flutter build web --release --base-href "/CP-APPP/Geenei_Ecosystem/geenei-provider/build/web/"
 echo.
 echo [2/3] Building Geenie Customer Web Release...
 cd /d "%~dp0geenei"
-call flutter build web --release --base-href "/CP-APPP/service-provider/geenei/build/web/"
+call flutter build web --release --base-href "/CP-APPP/Geenei_Ecosystem/geenei/build/web/"
 echo.
 echo [3/3] Building Geenie-PACS Web Release...
 cd /d "%~dp0geenei-pacs"
-call flutter build web --release --base-href "/CP-APPP/service-provider/geenei-pacs/build/web/"
+call flutter build web --release --base-href "/CP-APPP/Geenei_Ecosystem/geenei-pacs/build/web/"
 echo.
 echo ALL 3 Web Releases Complete!
 pause
