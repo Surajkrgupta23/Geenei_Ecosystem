@@ -31,6 +31,9 @@ class _PacsAppState extends State<PacsApp> {
   @override
   void initState() {
     super.initState();
+    unawaited(AppConfig.loadDynamicSettings().then((_) {
+      if (mounted) setState(() {});
+    }));
     _checkAuth();
   }
 

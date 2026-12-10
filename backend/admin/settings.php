@@ -1,9 +1,15 @@
 <?php
 $activePage = 'settings';
-$pageTitle = 'Service Provider App Settings';
-$pageDesc = 'Configure app-wide settings, banners, and support details';
+$pageTitle = 'App Settings (Provider & Customer)';
+$pageDesc = 'Configure branding, dynamic backgrounds, T&C, and support details for both Provider and Customer apps';
 require __DIR__ . '/includes/header.php';
 ?>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:18px;">
+                <button type="button" class="settings-tab-btn active" onclick="switchSettingsTab('provider', this)" style="padding:10px 18px;border-radius:10px;border:1px solid #E2E8F0;background:#FF5E00;color:#fff;font-weight:700;font-size:13.5px;cursor:pointer;">📱 Service Provider App</button>
+                <button type="button" class="settings-tab-btn" onclick="switchSettingsTab('customer', this)" style="padding:10px 18px;border-radius:10px;border:1px solid #E2E8F0;background:#fff;color:#64748B;font-weight:700;font-size:13.5px;cursor:pointer;">🛍️ Geenei Customer App</button>
+                <button type="button" class="settings-tab-btn" onclick="switchSettingsTab('pacs', this)" style="padding:10px 18px;border-radius:10px;border:1px solid #E2E8F0;background:#fff;color:#64748B;font-weight:700;font-size:13.5px;cursor:pointer;">🏛️ Geenei-PACS App</button>
+            </div>
+
             <div id="view-settings">
                 <div class="card" style="max-width: 900px;">
                     <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 20px;">
@@ -89,7 +95,7 @@ require __DIR__ . '/includes/header.php';
                                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
                                     <label style="font-weight: 700; font-size: 13px; color: #1E293B;">2. Login Background Poster</label>
                                     <span style="font-size: 11px; background: #FEF3C7; color: #B45309; padding: 3px 8px; border-radius: 6px; font-weight: 700;">
-                                        Configured App Size: 1080 × 1920 px (Portrait 9:16)
+                                        Original Size Preserved (No Cropping)
                                     </span>
                                 </div>
                                 <div style="display: flex; gap: 16px; align-items: center; margin-bottom: 10px;">
@@ -100,7 +106,7 @@ require __DIR__ . '/includes/header.php';
                                     </div>
                                 </div>
                                 <div>
-                                    <label style="display: block; font-size: 11.5px; font-weight: 600; color: #64748B; margin-bottom: 4px;">Upload New Poster (Auto-Resized & Center-Cropped to 1080×1920)</label>
+                                    <label style="display: block; font-size: 11.5px; font-weight: 600; color: #64748B; margin-bottom: 4px;">Upload New Poster (Original Aspect Ratio Preserved)</label>
                                     <input type="file" id="file-login-bg" accept="image/*" onchange="previewSettingFile('login-bg')" style="font-size: 12px;">
                                 </div>
                             </div>
@@ -110,7 +116,7 @@ require __DIR__ . '/includes/header.php';
                                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
                                     <label style="font-weight: 700; font-size: 13px; color: #1E293B;">3. Outer Screen Wallpaper</label>
                                     <span style="font-size: 11px; background: #ECFDF5; color: #047857; padding: 3px 8px; border-radius: 6px; font-weight: 700;">
-                                        Configured App Size: 1920 × 1080 px (Landscape 16:9)
+                                        Original Size Preserved (No Cropping)
                                     </span>
                                 </div>
                                 <div style="display: flex; gap: 16px; align-items: center; margin-bottom: 10px;">
@@ -121,7 +127,7 @@ require __DIR__ . '/includes/header.php';
                                     </div>
                                 </div>
                                 <div>
-                                    <label style="display: block; font-size: 11.5px; font-weight: 600; color: #64748B; margin-bottom: 4px;">Upload New Wallpaper (Auto-Resized to 1920×1080)</label>
+                                    <label style="display: block; font-size: 11.5px; font-weight: 600; color: #64748B; margin-bottom: 4px;">Upload New Wallpaper (Original Aspect Ratio Preserved)</label>
                                     <input type="file" id="file-register-bg" accept="image/*" onchange="previewSettingFile('register-bg')" style="font-size: 12px;">
                                 </div>
                             </div>
@@ -133,7 +139,192 @@ require __DIR__ . '/includes/header.php';
                     </form>
                 </div>
             </div>
+
+            <!-- Customer App Settings Tab -->
+            <div id="view-customer-settings" style="display:none;">
+                <div class="card" style="max-width: 900px;">
+                    <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 20px;">
+                        <div>
+                            <h3 style="margin-bottom: 6px; font-size: 19px; color: #1E293B;">🛍️ Geenei Customer App Settings</h3>
+                            <p style="font-size: 13.5px; color: #64748B;">
+                                Dynamically control Customer Login/Register backgrounds, app tagline, support details, and Terms &amp; Conditions without rebuilding the APK.
+                            </p>
+                        </div>
+                        <span class="badge active" style="font-size: 11px; padding: 4px 10px;">Customer App</span>
+                    </div>
+
+                    <form id="customer-settings-form" onsubmit="saveCustomerSettings(event)">
+                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 18px;">
+                            <div class="form-group">
+                                <label style="display: block; font-weight: 700; font-size: 13px; margin-bottom: 8px; color: #334155;">Customer App Name</label>
+                                <input type="text" id="cust-app-name" class="modal-input" style="width: 100%; border: 1.5px solid #CBD5E1; border-radius: 10px; padding: 10px 14px; font-size: 14px;" placeholder="Geenei">
+                            </div>
+                            <div class="form-group">
+                                <label style="display: block; font-weight: 700; font-size: 13px; margin-bottom: 8px; color: #334155;">Login/Register Tagline</label>
+                                <input type="text" id="cust-app-tagline" class="modal-input" style="width: 100%; border: 1.5px solid #CBD5E1; border-radius: 10px; padding: 10px 14px; font-size: 14px;" placeholder="आपका विश्वसनीय सेवा साथी • Manpower Service Platform">
+                            </div>
+                        </div>
+
+                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 18px;">
+                            <div class="form-group">
+                                <label style="display: block; font-weight: 700; font-size: 13px; margin-bottom: 8px; color: #334155;">📞 Customer Support Helpline</label>
+                                <input type="text" id="cust-support-helpline" class="modal-input" style="width: 100%; border: 1.5px solid #CBD5E1; border-radius: 10px; padding: 10px 14px; font-size: 14px;" placeholder="1800-202-5555">
+                            </div>
+                            <div class="form-group">
+                                <label style="display: block; font-weight: 700; font-size: 13px; margin-bottom: 8px; color: #334155;">✉️ Customer Support Email</label>
+                                <input type="email" id="cust-support-email" class="modal-input" style="width: 100%; border: 1.5px solid #CBD5E1; border-radius: 10px; padding: 10px 14px; font-size: 14px;" placeholder="support@cooperativeclap.com">
+                            </div>
+                        </div>
+
+                        <div class="form-group" style="margin-bottom: 22px;">
+                            <label style="display: block; font-weight: 700; font-size: 13px; margin-bottom: 8px; color: #334155;">📜 Terms &amp; Conditions (Shown on Customer Register)</label>
+                            <textarea id="cust-terms-text" rows="5" style="width: 100%; border: 1.5px solid #CBD5E1; border-radius: 10px; padding: 10px 14px; font-size: 13.5px; line-height: 1.5;" placeholder="Enter Terms & Conditions..."></textarea>
+                        </div>
+
+                        <div style="font-weight: 800; font-size: 14px; color: #0F172A; margin-bottom: 12px;">🖼️ Customer App Dynamic Assets (<code>backend/assets/images/</code>)</div>
+
+                        <div style="display: flex; flex-direction: column; gap: 16px; margin-bottom: 24px;">
+                            <!-- Customer Logo -->
+                            <div style="border: 1.5px solid #E2E8F0; border-radius: 14px; padding: 16px; background: #FFF;">
+                                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+                                    <label style="font-weight: 700; font-size: 13px; color: #1E293B;">1. Customer App Logo</label>
+                                    <span style="font-size: 11px; background: #EEF2FF; color: #4338CA; padding: 3px 8px; border-radius: 6px; font-weight: 700;">512 × 512 px</span>
+                                </div>
+                                <div style="display: flex; gap: 16px; align-items: center; margin-bottom: 10px;">
+                                    <img id="preview-cust-logo" src="" style="width: 58px; height: 58px; object-fit: contain; border-radius: 50%; border: 1px solid #CBD5E1; padding: 4px;">
+                                    <input type="text" id="cust-logo-url" style="flex: 1; border: 1.5px solid #CBD5E1; border-radius: 8px; padding: 8px 12px; font-size: 12.5px; font-family: monospace;" placeholder="assets/images/app_logo.png">
+                                </div>
+                                <input type="file" id="file-cust-logo" accept="image/*" onchange="previewSettingFile('cust-logo')" style="font-size: 12px;">
+                            </div>
+
+                            <!-- Customer Login BG -->
+                            <div style="border: 1.5px solid #E2E8F0; border-radius: 14px; padding: 16px; background: #FFF;">
+                                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+                                    <label style="font-weight: 700; font-size: 13px; color: #1E293B;">2. Customer Login Background</label>
+                                    <span style="font-size: 11px; background: #FEF3C7; color: #B45309; padding: 3px 8px; border-radius: 6px; font-weight: 700;">Original Size Preserved</span>
+                                </div>
+                                <div style="display: flex; gap: 16px; align-items: center; margin-bottom: 10px;">
+                                    <img id="preview-cust-login-bg" src="" style="width: 50px; height: 78px; object-fit: cover; border-radius: 8px; border: 1px solid #CBD5E1;">
+                                    <input type="text" id="cust-login-bg-url" style="flex: 1; border: 1.5px solid #CBD5E1; border-radius: 8px; padding: 8px 12px; font-size: 12.5px; font-family: monospace;" placeholder="assets/images/customer_login_bg.webp">
+                                </div>
+                                <input type="file" id="file-cust-login-bg" accept="image/*" onchange="previewSettingFile('cust-login-bg')" style="font-size: 12px;">
+                            </div>
+
+                            <!-- Customer Register BG -->
+                            <div style="border: 1.5px solid #E2E8F0; border-radius: 14px; padding: 16px; background: #FFF;">
+                                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+                                    <label style="font-weight: 700; font-size: 13px; color: #1E293B;">3. Customer Register Background</label>
+                                    <span style="font-size: 11px; background: #ECFDF5; color: #047857; padding: 3px 8px; border-radius: 6px; font-weight: 700;">Original Size Preserved</span>
+                                </div>
+                                <div style="display: flex; gap: 16px; align-items: center; margin-bottom: 10px;">
+                                    <img id="preview-cust-register-bg" src="" style="width: 50px; height: 78px; object-fit: cover; border-radius: 8px; border: 1px solid #CBD5E1;">
+                                    <input type="text" id="cust-register-bg-url" style="flex: 1; border: 1.5px solid #CBD5E1; border-radius: 8px; padding: 8px 12px; font-size: 12.5px; font-family: monospace;" placeholder="assets/images/register_bg.webp">
+                                </div>
+                                <input type="file" id="file-cust-register-bg" accept="image/*" onchange="previewSettingFile('cust-register-bg')" style="font-size: 12px;">
+                            </div>
+                        </div>
+
+                        <button type="submit" id="btn-save-cust-settings" class="btn-action-primary" style="padding: 12px 28px; font-size: 14px; font-weight: 700; border-radius: 12px;">
+                            💾 Save Customer App Settings
+                        </button>
+                    </form>
+                </div>
+            </div>
+
+            <!-- PACS App Settings Tab -->
+            <div id="view-pacs-settings" style="display:none;">
+                <div class="card" style="max-width: 900px;">
+                    <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 20px;">
+                        <div>
+                            <h3 style="margin-bottom: 6px; font-size: 19px; color: #1E293B;">🏛️ Geenei-PACS App Settings</h3>
+                            <p style="font-size: 13.5px; color: #64748B;">
+                                Dynamically control PACS App branding, login background, tagline, and support contact details without rebuilding the APK.
+                            </p>
+                        </div>
+                        <span class="badge active" style="font-size: 11px; padding: 4px 10px;">PACS App</span>
+                    </div>
+
+                    <form id="pacs-settings-form" onsubmit="savePacsSettings(event)">
+                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 18px;">
+                            <div class="form-group">
+                                <label style="display: block; font-weight: 700; font-size: 13px; margin-bottom: 8px; color: #334155;">PACS App Name</label>
+                                <input type="text" id="pacs-app-name" class="modal-input" style="width: 100%; border: 1.5px solid #CBD5E1; border-radius: 10px; padding: 10px 14px; font-size: 14px;" placeholder="Geenie-PACS">
+                            </div>
+                            <div class="form-group">
+                                <label style="display: block; font-weight: 700; font-size: 13px; margin-bottom: 8px; color: #334155;">PACS Tagline</label>
+                                <input type="text" id="pacs-app-tagline" class="modal-input" style="width: 100%; border: 1.5px solid #CBD5E1; border-radius: 10px; padding: 10px 14px; font-size: 14px;" placeholder="प्राथमिक कृषि ऋण सहकारी समिति">
+                            </div>
+                        </div>
+
+                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 22px;">
+                            <div class="form-group">
+                                <label style="display: block; font-weight: 700; font-size: 13px; margin-bottom: 8px; color: #334155;">📞 PACS Support Helpline</label>
+                                <input type="text" id="pacs-support-helpline" class="modal-input" style="width: 100%; border: 1.5px solid #CBD5E1; border-radius: 10px; padding: 10px 14px; font-size: 14px;" placeholder="1800-202-5555">
+                            </div>
+                            <div class="form-group">
+                                <label style="display: block; font-weight: 700; font-size: 13px; margin-bottom: 8px; color: #334155;">✉️ PACS Support Email</label>
+                                <input type="email" id="pacs-support-email" class="modal-input" style="width: 100%; border: 1.5px solid #CBD5E1; border-radius: 10px; padding: 10px 14px; font-size: 14px;" placeholder="support@cooperativeclap.com">
+                            </div>
+                        </div>
+
+                        <div style="font-weight: 800; font-size: 14px; color: #0F172A; margin-bottom: 12px;">🖼️ PACS App Dynamic Assets (<code>backend/assets/images/</code>)</div>
+
+                        <div style="display: flex; flex-direction: column; gap: 16px; margin-bottom: 24px;">
+                            <div style="border: 1.5px solid #E2E8F0; border-radius: 14px; padding: 16px; background: #FFF;">
+                                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+                                    <label style="font-weight: 700; font-size: 13px; color: #1E293B;">1. PACS App Logo</label>
+                                    <span style="font-size: 11px; background: #EEF2FF; color: #4338CA; padding: 3px 8px; border-radius: 6px; font-weight: 700;">512 × 512 px</span>
+                                </div>
+                                <div style="display: flex; gap: 16px; align-items: center; margin-bottom: 10px;">
+                                    <img id="preview-pacs-logo" src="" style="width: 58px; height: 58px; object-fit: contain; border-radius: 50%; border: 1px solid #CBD5E1; padding: 4px;">
+                                    <input type="text" id="pacs-logo-url" style="flex: 1; border: 1.5px solid #CBD5E1; border-radius: 8px; padding: 8px 12px; font-size: 12.5px; font-family: monospace;" placeholder="assets/images/pacs_app_logo.png">
+                                </div>
+                                <input type="file" id="file-pacs-logo" accept="image/*" onchange="previewSettingFile('pacs-logo')" style="font-size: 12px;">
+                            </div>
+
+                            <div style="border: 1.5px solid #E2E8F0; border-radius: 14px; padding: 16px; background: #FFF;">
+                                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+                                    <label style="font-weight: 700; font-size: 13px; color: #1E293B;">2. PACS Login Background</label>
+                                    <span style="font-size: 11px; background: #FEF3C7; color: #B45309; padding: 3px 8px; border-radius: 6px; font-weight: 700;">Original Size Preserved</span>
+                                </div>
+                                <div style="display: flex; gap: 16px; align-items: center; margin-bottom: 10px;">
+                                    <img id="preview-pacs-login-bg" src="" style="width: 50px; height: 78px; object-fit: cover; border-radius: 8px; border: 1px solid #CBD5E1;">
+                                    <input type="text" id="pacs-login-bg-url" style="flex: 1; border: 1.5px solid #CBD5E1; border-radius: 8px; padding: 8px 12px; font-size: 12.5px; font-family: monospace;" placeholder="assets/images/pacs_login_bg.jpg">
+                                </div>
+                                <input type="file" id="file-pacs-login-bg" accept="image/*" onchange="previewSettingFile('pacs-login-bg')" style="font-size: 12px;">
+                            </div>
+
+                            <div style="border: 1.5px solid #E2E8F0; border-radius: 14px; padding: 16px; background: #FFF;">
+                                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+                                    <label style="font-weight: 700; font-size: 13px; color: #1E293B;">3. PACS Dashboard &amp; Outer Background</label>
+                                    <span style="font-size: 11px; background: #ECFDF5; color: #047857; padding: 3px 8px; border-radius: 6px; font-weight: 700;">Original Size Preserved</span>
+                                </div>
+                                <div style="display: flex; gap: 16px; align-items: center; margin-bottom: 10px;">
+                                    <img id="preview-pacs-outer-bg" src="" style="width: 75px; height: 45px; object-fit: cover; border-radius: 6px; border: 1px solid #CBD5E1;">
+                                    <input type="text" id="pacs-outer-bg-url" style="flex: 1; border: 1.5px solid #CBD5E1; border-radius: 8px; padding: 8px 12px; font-size: 12.5px; font-family: monospace;" placeholder="assets/images/pacs_outer_bg.jpg">
+                                </div>
+                                <input type="file" id="file-pacs-outer-bg" accept="image/*" onchange="previewSettingFile('pacs-outer-bg')" style="font-size: 12px;">
+                            </div>
+                        </div>
+
+                        <button type="submit" id="btn-save-pacs-settings" class="btn-action-primary" style="padding: 12px 28px; font-size: 14px; font-weight: 700; border-radius: 12px;">
+                            💾 Save PACS App Settings
+                        </button>
+                    </form>
+                </div>
+            </div>
 <script>
+        function switchSettingsTab(tab, btn) {
+            document.querySelectorAll('.settings-tab-btn').forEach(b => {
+                b.style.background = '#fff';
+                b.style.color = '#64748B';
+            });
+            btn.style.background = '#FF5E00';
+            btn.style.color = '#fff';
+            document.getElementById('view-settings').style.display = tab === 'provider' ? 'block' : 'none';
+            document.getElementById('view-customer-settings').style.display = tab === 'customer' ? 'block' : 'none';
+            document.getElementById('view-pacs-settings').style.display = tab === 'pacs' ? 'block' : 'none';
+        }
         let currentSettings = {};
 
         async function loadAppSettings() {
@@ -171,6 +362,48 @@ require __DIR__ . '/includes/header.php';
                         const resolvedRegisterBg = resolveBackendAssetUrl(registerBgUrl);
                         document.getElementById('preview-register-bg').src = resolvedRegisterBg.includes('?') ? `${resolvedRegisterBg}&t=${Date.now()}` : `${resolvedRegisterBg}?t=${Date.now()}`;
                     }
+
+                    // Load Customer & PACS App Settings separately
+                    await loadCustomerSettings();
+                    await loadPacsSettings();
+                }
+            } catch (e) {
+                console.error(e);
+            }
+        }
+
+        function resolveSharedAssetUrl(val) {
+            if (!val) return '';
+            if (val.startsWith('http://') || val.startsWith('https://')) {
+                return val.replace('/provider_backend/assets/', '/assets/');
+            }
+            const clean = val.replace(/^\/+/, '');
+            return `../${clean}`;
+        }
+
+        async function loadCustomerSettings() {
+            try {
+                const res = await fetch(`../services_backend/api/index.php?action=app-settings`);
+                const json = await res.json();
+                if (json.success && json.data) {
+                    const d = json.data;
+                    document.getElementById('cust-app-name').value = d.customer_app_name || 'Geenei';
+                    document.getElementById('cust-app-tagline').value = d.customer_app_tagline || 'आपका विश्वसनीय सेवा साथी • Manpower Service Platform';
+                    document.getElementById('cust-support-helpline').value = d.customer_support_helpline || '';
+                    document.getElementById('cust-support-email').value = d.customer_support_email || '';
+                    document.getElementById('cust-terms-text').value = d.customer_terms_text || '';
+
+                    const custLogo = (d.customer_app_logo || 'assets/images/app_logo.png').replace(/^https?:\/\/[^/]+\/cp_backend\/provider_backend\//, '');
+                    const custLoginBg = (d.customer_login_bg_image || 'assets/images/customer_login_bg.webp').replace(/^https?:\/\/[^/]+\/cp_backend\/provider_backend\//, '');
+                    const custRegBg = (d.customer_register_bg_image || 'assets/images/register_bg.webp').replace(/^https?:\/\/[^/]+\/cp_backend\/provider_backend\//, '');
+
+                    document.getElementById('cust-logo-url').value = custLogo;
+                    document.getElementById('cust-login-bg-url').value = custLoginBg;
+                    document.getElementById('cust-register-bg-url').value = custRegBg;
+
+                    document.getElementById('preview-cust-logo').src = resolveSharedAssetUrl(custLogo) + `?t=${Date.now()}`;
+                    document.getElementById('preview-cust-login-bg').src = resolveSharedAssetUrl(custLoginBg) + `?t=${Date.now()}`;
+                    document.getElementById('preview-cust-register-bg').src = resolveSharedAssetUrl(custRegBg) + `?t=${Date.now()}`;
                 }
             } catch (e) {
                 console.error(e);
@@ -240,6 +473,126 @@ require __DIR__ . '/includes/header.php';
             } finally {
                 btn.disabled = false;
                 btn.innerText = '💾 Save Settings to Database';
+            }
+        }
+
+        async function saveCustomerSettings(e) {
+            e.preventDefault();
+            const btn = document.getElementById('btn-save-cust-settings');
+            btn.disabled = true;
+            btn.innerText = 'Saving Customer Settings...';
+
+            try {
+                const formData = new FormData();
+                formData.append('customer_app_name', document.getElementById('cust-app-name').value.trim());
+                formData.append('customer_app_tagline', document.getElementById('cust-app-tagline').value.trim());
+                formData.append('customer_support_helpline', document.getElementById('cust-support-helpline').value.trim());
+                formData.append('customer_support_email', document.getElementById('cust-support-email').value.trim());
+                formData.append('customer_terms_text', document.getElementById('cust-terms-text').value.trim());
+
+                const cLogo = document.getElementById('cust-logo-url').value.trim();
+                const cLogin = document.getElementById('cust-login-bg-url').value.trim();
+                const cReg = document.getElementById('cust-register-bg-url').value.trim();
+                if (cLogo) formData.append('customer_app_logo', cLogo);
+                if (cLogin) formData.append('customer_login_bg_image', cLogin);
+                if (cReg) formData.append('customer_register_bg_image', cReg);
+
+                const fLogo = document.getElementById('file-cust-logo').files[0];
+                if (fLogo) formData.append('customer_app_logo', fLogo);
+                const fLogin = document.getElementById('file-cust-login-bg').files[0];
+                if (fLogin) formData.append('customer_login_bg_image', fLogin);
+                const fReg = document.getElementById('file-cust-register-bg').files[0];
+                if (fReg) formData.append('customer_register_bg_image', fReg);
+
+                const res = await fetch(`../services_backend/api/index.php?action=app-settings`, { method: 'POST', body: formData });
+                const json = await res.json();
+                if (json.success) {
+                    showToast('Customer App Settings saved!');
+                    document.getElementById('file-cust-logo').value = '';
+                    document.getElementById('file-cust-login-bg').value = '';
+                    document.getElementById('file-cust-register-bg').value = '';
+                    loadCustomerSettings();
+                } else {
+                    showToast('Failed: ' + (json.message || 'Error'));
+                }
+            } catch (err) {
+                showToast('Network error: ' + err.message);
+            } finally {
+                btn.disabled = false;
+                btn.innerText = '💾 Save Customer App Settings';
+            }
+        }
+
+        async function loadPacsSettings() {
+            try {
+                const res = await fetch(`../pacs-backend/api/index.php?action=app-settings`);
+                const json = await res.json();
+                if (json.success && json.data) {
+                    const d = json.data;
+                    document.getElementById('pacs-app-name').value = d.pacs_app_name || 'Geenie-PACS';
+                    document.getElementById('pacs-app-tagline').value = d.pacs_app_tagline || 'प्राथमिक कृषि ऋण सहकारी समिति';
+                    document.getElementById('pacs-support-helpline').value = d.pacs_support_helpline || '';
+                    document.getElementById('pacs-support-email').value = d.pacs_support_email || '';
+
+                    const pLogo = d.pacs_app_logo || 'assets/images/pacs_app_logo.png';
+                    const pBg = d.pacs_login_bg_image || 'assets/images/pacs_login_bg.jpg';
+                    const pOuterBg = d.pacs_outer_bg_image || 'assets/images/pacs_outer_bg.jpg';
+                    document.getElementById('pacs-logo-url').value = pLogo;
+                    document.getElementById('pacs-login-bg-url').value = pBg;
+                    document.getElementById('pacs-outer-bg-url').value = pOuterBg;
+
+                    document.getElementById('preview-pacs-logo').src = resolveSharedAssetUrl(pLogo) + `?t=${Date.now()}`;
+                    document.getElementById('preview-pacs-login-bg').src = resolveSharedAssetUrl(pBg) + `?t=${Date.now()}`;
+                    document.getElementById('preview-pacs-outer-bg').src = resolveSharedAssetUrl(pOuterBg) + `?t=${Date.now()}`;
+                }
+            } catch (e) {
+                console.error(e);
+            }
+        }
+
+        async function savePacsSettings(e) {
+            e.preventDefault();
+            const btn = document.getElementById('btn-save-pacs-settings');
+            btn.disabled = true;
+            btn.innerText = 'Saving PACS Settings...';
+
+            try {
+                const formData = new FormData();
+                formData.append('pacs_app_name', document.getElementById('pacs-app-name').value.trim());
+                formData.append('pacs_app_tagline', document.getElementById('pacs-app-tagline').value.trim());
+                formData.append('pacs_support_helpline', document.getElementById('pacs-support-helpline').value.trim());
+                formData.append('pacs_support_email', document.getElementById('pacs-support-email').value.trim());
+
+                const pLogo = document.getElementById('pacs-logo-url').value.trim();
+                const pBg = document.getElementById('pacs-login-bg-url').value.trim();
+                const pOuterBg = document.getElementById('pacs-outer-bg-url').value.trim();
+                if (pLogo) formData.append('pacs_app_logo', pLogo);
+                if (pBg) formData.append('pacs_login_bg_image', pBg);
+                if (pOuterBg) formData.append('pacs_outer_bg_image', pOuterBg);
+
+                const fLogo = document.getElementById('file-pacs-logo').files[0];
+                if (fLogo) formData.append('pacs_app_logo', fLogo);
+                const fBg = document.getElementById('file-pacs-login-bg').files[0];
+                if (fBg) formData.append('pacs_login_bg_image', fBg);
+                const fOuterBg = document.getElementById('file-pacs-outer-bg').files[0];
+                if (fOuterBg) formData.append('pacs_outer_bg_image', fOuterBg);
+
+                const res = await fetch(`../pacs-backend/api/index.php?action=app-settings`, { method: 'POST', body: formData });
+                const json = await res.json();
+                if (json.success) {
+                    showToast('PACS App Settings saved!');
+                    document.getElementById('file-pacs-logo').value = '';
+                    document.getElementById('file-pacs-login-bg').value = '';
+                    document.getElementById('file-pacs-outer-bg').value = '';
+                    loadPacsSettings();
+                } else {
+                    showToast('Failed: ' + (json.message || 'Error'));
+                }
+            } catch (err) {
+                showToast('Network error: ' + err.message);
+            } finally {
+                btn.disabled = false;
+                btn.innerText = '💾 Save PACS App Settings';
             }
         }
 

@@ -1276,14 +1276,26 @@ class _PacsDashboardScreenState extends State<PacsDashboardScreen> {
               ),
               child: Stack(
                 children: [
-                  // Cooperative Clap Brand Wave Background (Exact match to reference)
+                  // Cooperative Clap Brand Wave Background (Dynamic from Admin App Settings)
                   Positioned.fill(
-                    child: Image.asset(
-                      'assets/register_bg.jpg',
-                      fit: BoxFit.cover,
-                      alignment: Alignment.center,
-                      errorBuilder: (_, __, ___) => const SizedBox.shrink(),
-                    ),
+                    child: AppConfig.outerBgUrl.isNotEmpty
+                        ? Image.network(
+                            AppConfig.outerBgUrl,
+                            fit: BoxFit.cover,
+                            alignment: Alignment.center,
+                            errorBuilder: (_, __, ___) => Image.asset(
+                              'assets/register_bg.jpg',
+                              fit: BoxFit.cover,
+                              alignment: Alignment.center,
+                              errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                            ),
+                          )
+                        : Image.asset(
+                            'assets/register_bg.jpg',
+                            fit: BoxFit.cover,
+                            alignment: Alignment.center,
+                            errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                          ),
                   ),
 
                   // Main Body View

@@ -922,7 +922,7 @@ $pageDesc = $pageDesc ?? 'Review and manage partner verification status across t
                 <a href="settings.php" class="nav-item <?= $activePage === 'settings' ? 'active' : '' ?>" style="text-decoration: none;">
                     <div class="nav-left">
                         <span>⚙️</span>
-                        <span>Service Provider App Settings</span>
+                        <span>App Settings</span>
                     </div>
                 </a>
 

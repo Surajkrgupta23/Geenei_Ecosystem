@@ -769,12 +769,6 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   ImageProvider _resolveImageProvider(String path, String defaultAsset) {
-    // Standard bundled background assets load instantly from local app assets without network/CORS issues
-    if (path.isEmpty ||
-        path.contains('login_bg') ||
-        path.contains('register_bg')) {
-      return AssetImage(defaultAsset);
-    }
     if (path.startsWith('http://') || path.startsWith('https://')) {
       final normalized = AppConfig.normalizeAssetUrl(path);
       return NetworkImage(normalized);

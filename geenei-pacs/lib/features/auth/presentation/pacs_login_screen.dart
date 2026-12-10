@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:ui';
 import 'package:flutter/material.dart';
+import '../../../core/config/app_config.dart';
 import '../../../core/constants/colors.dart';
 import '../../../core/network/api_client.dart';
 import '../../dashboard/presentation/pacs_dashboard_screen.dart';
@@ -41,6 +42,9 @@ class _PacsLoginScreenState extends State<PacsLoginScreen> {
   @override
   void initState() {
     super.initState();
+    AppConfig.loadDynamicSettings().then((_) {
+      if (mounted) setState(() {});
+    });
     _loadDistricts();
   }
 
@@ -352,9 +356,11 @@ class _PacsLoginScreenState extends State<PacsLoginScreen> {
             width: double.infinity,
             height: double.infinity,
             decoration: isWide
-                ? const BoxDecoration(
+                ? BoxDecoration(
                     image: DecorationImage(
-                      image: AssetImage('assets/register_bg.jpg'),
+                      image: AppConfig.outerBgUrl.isNotEmpty
+                          ? NetworkImage(AppConfig.outerBgUrl) as ImageProvider
+                          : const AssetImage('assets/register_bg.jpg'),
                       fit: BoxFit.cover,
                     ),
                   )
@@ -374,8 +380,10 @@ class _PacsLoginScreenState extends State<PacsLoginScreen> {
                           ),
                         ]
                       : const [],
-                  image: const DecorationImage(
-                    image: AssetImage('assets/login_bg.jpg'),
+                  image: DecorationImage(
+                    image: AppConfig.loginBgUrl.isNotEmpty
+                        ? NetworkImage(AppConfig.loginBgUrl) as ImageProvider
+                        : const AssetImage('assets/login_bg.jpg'),
                     fit: BoxFit.fill,
                   ),
                 ),

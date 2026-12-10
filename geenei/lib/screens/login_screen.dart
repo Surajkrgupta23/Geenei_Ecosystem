@@ -19,7 +19,56 @@ class _LoginScreenState extends State<LoginScreen> {
   final _emailCtrl = TextEditingController();
   final _passCtrl = TextEditingController();
   bool _isRegister = false;
+  bool _acceptedTerms = false;
   bool _loading = false;
+
+  String _appName = 'Geenei';
+  String _appTagline = 'आपका विश्वसनीय सेवा साथी • Manpower Service Platform';
+  String _loginBgPath = 'assets/images/customer_login_bg.webp';
+  String _registerBgPath = 'assets/images/register_bg.webp';
+  String _appLogoPath = 'assets/images/app_logo.png';
+  String _termsText =
+      '1. Geenei प्लेटफॉर्म पर दी गई सेवाएं सत्यापित सेवा साथियों द्वारा प्रदान की जाती हैं।\n\n'
+      '2. बुकिंग कन्फर्म करने के बाद सेवा के समय सही पता और Start OTP साझा करना अनिवार्य है।\n\n'
+      '3. सेवा शुल्क और GST बुकिंग के समय दिखाए गए रेट कार्ड के अनुसार लागू होंगे।\n\n'
+      '4. आपका मोबाइल नंबर और लोकेशन केवल सेवा प्रदाता को असाइन करने व लाइव ट्रैकिंग के लिए उपयोग की जाएगी।';
+
+  @override
+  void initState() {
+    super.initState();
+    _loadAppSettings();
+  }
+
+  Future<void> _loadAppSettings() async {
+    try {
+      final res = await ApiService.get('app-settings');
+      if (mounted && res['success'] == true && res['data'] is Map) {
+        final d = Map<String, dynamic>.from(res['data'] as Map);
+        setState(() {
+          if ((d['customer_app_name'] ?? '').toString().trim().isNotEmpty) {
+            _appName = d['customer_app_name'].toString().trim();
+          }
+          if ((d['customer_app_tagline'] ?? '').toString().trim().isNotEmpty) {
+            _appTagline = d['customer_app_tagline'].toString().trim();
+          }
+          if ((d['customer_login_bg_image'] ?? '').toString().trim().isNotEmpty) {
+            _loginBgPath = d['customer_login_bg_image'].toString().trim();
+          }
+          if ((d['customer_register_bg_image'] ?? '').toString().trim().isNotEmpty) {
+            _registerBgPath = d['customer_register_bg_image'].toString().trim();
+          }
+          if ((d['customer_app_logo'] ?? '').toString().trim().isNotEmpty) {
+            _appLogoPath = d['customer_app_logo'].toString().trim();
+          }
+          if ((d['customer_terms_text'] ?? '').toString().trim().isNotEmpty) {
+            _termsText = d['customer_terms_text'].toString().trim();
+          }
+        });
+      }
+    } catch (_) {
+      // Keep local defaults seamlessly on network failure
+    }
+  }
 
   @override
   void dispose() {
@@ -32,6 +81,12 @@ class _LoginScreenState extends State<LoginScreen> {
 
   Future<void> _submit() async {
     if (!(_formKey.currentState?.validate() ?? false)) return;
+    if (_isRegister && !_acceptedTerms) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('कृपया नियम व शर्तें (Terms & Conditions) स्वीकार करें।')),
+      );
+      return;
+    }
     setState(() => _loading = true);
     try {
       final res = _isRegister
@@ -103,77 +158,141 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
+  void _showTermsDialog() {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('नियम व शर्तें (Terms & Conditions)', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+        content: SingleChildScrollView(
+          child: Text(
+            _termsText,
+            style: const TextStyle(fontSize: 13.5, height: 1.5),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('बंद करें'),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              setState(() => _acceptedTerms = true);
+              Navigator.pop(ctx);
+            },
+            style: ElevatedButton.styleFrom(backgroundColor: AppConfig.primaryColor, foregroundColor: Colors.white),
+            child: const Text('स्वीकार करें'),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final bottomInset = MediaQuery.of(context).viewInsets.bottom;
+    final keyboardOpen = bottomInset > 0;
+
     return Scaffold(
+      resizeToAvoidBottomInset: false,
       body: Stack(
         fit: StackFit.expand,
         children: [
-          Image.asset(
-            _isRegister ? 'assets/images/register_bg.webp' : 'assets/images/login_bg.jpg',
-            fit: BoxFit.cover,
-          ),
-          Container(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [
-                  Colors.transparent,
-                  Colors.transparent,
-                  AppConfig.primaryColor.withValues(alpha: 0.25),
-                ],
-                stops: const [0.0, 0.65, 1.0],
+          Positioned.fill(
+            child: Image.network(
+              AppConfig.resolveImageUrl(_isRegister ? _registerBgPath : _loginBgPath),
+              fit: BoxFit.cover,
+              errorBuilder: (_, __, ___) => Image.asset(
+                _isRegister ? 'assets/images/register_bg.webp' : 'assets/images/login_bg.webp',
+                fit: BoxFit.cover,
               ),
             ),
           ),
+          Positioned.fill(
+            child: Container(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    Colors.transparent,
+                    Colors.transparent,
+                    AppConfig.primaryColor.withValues(alpha: 0.25),
+                  ],
+                  stops: const [0.0, 0.65, 1.0],
+                ),
+              ),
+            ),
+          ),
+          // Fixed Top Brand Header (Logo + App Name + Tagline) - never moves on keyboard
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            child: SafeArea(
+              bottom: false,
+              child: Padding(
+                padding: EdgeInsets.only(top: _isRegister ? 20 : 8),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.white.withValues(alpha: 0.8),
+                            blurRadius: 24,
+                            spreadRadius: 4,
+                          ),
+                        ],
+                      ),
+                      child: Image.network(
+                        AppConfig.resolveImageUrl(_appLogoPath),
+                        width: 66,
+                        height: 66,
+                        fit: BoxFit.contain,
+                        errorBuilder: (_, __, ___) =>
+                            Image.asset('assets/images/app_logo.png', width: 66, height: 66),
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      _appName,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: AppConfig.darkColor),
+                    ),
+                    Text(
+                      _appTagline,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(fontSize: 12, color: Colors.black87, fontWeight: FontWeight.w600),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+
+          // Scrollable Form Area (no card) - only inputs move slightly above keyboard
           SafeArea(
             child: LayoutBuilder(
-              builder: (context, constraints) => SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(24, 4, 24, 6),
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(minHeight: constraints.maxHeight - 10),
-                  child: Align(
-                    alignment: Alignment.topCenter,
-                    child: SizedBox(
-                      width: 420,
-                      height: constraints.maxHeight > 600 ? constraints.maxHeight - 10 : null,
-                      child: Form(
-                        key: _formKey,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                              if (_isRegister) const SizedBox(height: 32),
-                              Center(
-                                child: Container(
-                                  decoration: BoxDecoration(
-                                    shape: BoxShape.circle,
-                                    boxShadow: [
-                                      BoxShadow(
-                                        color: Colors.white.withValues(alpha: 0.8),
-                                        blurRadius: 24,
-                                        spreadRadius: 4,
-                                      ),
-                                    ],
-                                  ),
-                                  child: Image.asset('assets/images/app_logo.png', width: 66, height: 66),
-                                ),
-                              ),
-                              const SizedBox(height: 2),
-                              const Text(
-                                'Geenei',
-                                textAlign: TextAlign.center,
-                                style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: AppConfig.darkColor),
-                              ),
-                              const Text(
-                                'आपका विश्वसनीय सेवा साथी • Manpower Service Platform',
-                                textAlign: TextAlign.center,
-                                style: TextStyle(fontSize: 12, color: Colors.black87, fontWeight: FontWeight.w600),
-                              ),
-                              if (_isRegister)
-                                const SizedBox(height: 38)
-                              else
-                                const Spacer(flex: 4),
+              builder: (context, constraints) {
+                const topHeaderReserve = 148.0;
+                return SingleChildScrollView(
+                  padding: EdgeInsets.fromLTRB(24, topHeaderReserve, 24, 12 + bottomInset),
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                      minHeight: (constraints.maxHeight - topHeaderReserve - 12 - bottomInset).clamp(0.0, double.infinity),
+                    ),
+                    child: Align(
+                      alignment: Alignment.bottomCenter,
+                      child: SizedBox(
+                        width: 420,
+                        child: Form(
+                          key: _formKey,
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
                               if (_isRegister) ...[
                                 TextFormField(
                                   controller: _nameCtrl,
@@ -231,7 +350,48 @@ class _LoginScreenState extends State<LoginScreen> {
                                     ? 'Password must be at least 4 characters'
                                     : null,
                               ),
-                              const SizedBox(height: 18),
+                              const SizedBox(height: 12),
+                              if (_isRegister) ...[
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                  decoration: BoxDecoration(
+                                    color: Colors.white.withValues(alpha: 0.90),
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      Checkbox(
+                                        value: _acceptedTerms,
+                                        activeColor: AppConfig.primaryColor,
+                                        onChanged: (v) => setState(() => _acceptedTerms = v ?? false),
+                                      ),
+                                      Expanded(
+                                        child: GestureDetector(
+                                          onTap: _showTermsDialog,
+                                          child: RichText(
+                                            text: const TextSpan(
+                                              style: TextStyle(fontSize: 12.5, color: AppConfig.darkColor),
+                                              children: [
+                                                TextSpan(text: 'मैं '),
+                                                TextSpan(
+                                                  text: 'नियम व शर्तें (Terms & Conditions)',
+                                                  style: TextStyle(
+                                                    color: AppConfig.primaryColor,
+                                                    fontWeight: FontWeight.bold,
+                                                    decoration: TextDecoration.underline,
+                                                  ),
+                                                ),
+                                                TextSpan(text: ' स्वीकार करता/करती हूँ।'),
+                                              ],
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(height: 12),
+                              ],
                               Container(
                                 decoration: BoxDecoration(
                                   gradient: const LinearGradient(
@@ -263,7 +423,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                   ),
                                 ),
                               ),
-                              const SizedBox(height: 12),
+                              const SizedBox(height: 10),
                               TextButton(
                                 onPressed: () {
                                   _formKey.currentState?.reset();
@@ -274,10 +434,8 @@ class _LoginScreenState extends State<LoginScreen> {
                                   style: const TextStyle(color: AppConfig.darkColor, fontWeight: FontWeight.bold),
                                 ),
                               ),
-                              if (_isRegister)
-                                const Spacer()
-                              else ...[
-                                const SizedBox(height: 16),
+                              if (!_isRegister && !keyboardOpen) ...[
+                                const SizedBox(height: 10),
                                 const Row(
                                   mainAxisAlignment: MainAxisAlignment.spaceAround,
                                   children: [
@@ -299,15 +457,17 @@ class _LoginScreenState extends State<LoginScreen> {
                                   ],
                                 ),
                               ],
+                              const SizedBox(height: 6),
                             ],
                           ),
                         ),
                       ),
                     ),
                   ),
-                ),
-              ),
+                );
+              },
             ),
+          ),
           ],
       ),
     );

@@ -7,7 +7,9 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:firebase_performance/firebase_performance.dart';
 import 'package:firebase_remote_config/firebase_remote_config.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
+import 'package:geolocator/geolocator.dart';
 import '../firebase_options.dart';
 
 @pragma('vm:entry-point')
@@ -22,6 +24,9 @@ Future<void> _customerBackgroundMessageHandler(RemoteMessage message) async {
 class AppFirebaseService {
   AppFirebaseService._();
 
+  static const MethodChannel _nativeNotifChannel =
+      MethodChannel('com.geenei.customer/notifications');
+
   static bool _coreInitialized = false;
   static bool _deferredInitialized = false;
   static String? fcmToken;
@@ -32,11 +37,9 @@ class AppFirebaseService {
   static FirebaseInAppMessaging? _inAppMessaging;
 
   static List<NavigatorObserver> get navigatorObservers {
-    if (!_coreInitialized && Firebase.apps.isEmpty) {
+    if (kIsWeb || (!_coreInitialized && Firebase.apps.isEmpty) || _observer == null) {
       return const <NavigatorObserver>[];
     }
-    _analytics ??= FirebaseAnalytics.instance;
-    _observer ??= FirebaseAnalyticsObserver(analytics: _analytics!);
     return <NavigatorObserver>[_observer!];
   }
 
@@ -46,11 +49,15 @@ class AppFirebaseService {
       if (Firebase.apps.isEmpty) {
         await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
       }
-      _analytics = FirebaseAnalytics.instance;
-      _observer = FirebaseAnalyticsObserver(analytics: _analytics!);
-      _performance = FirebasePerformance.instance;
 
       if (!kIsWeb) {
+        try {
+          _analytics = FirebaseAnalytics.instance;
+          _observer = FirebaseAnalyticsObserver(analytics: _analytics!);
+          _performance = FirebasePerformance.instance;
+        } catch (e) {
+          debugPrint('[GeeneiFirebase] Analytics/Perf init skipped: $e');
+        }
         FirebaseMessaging.onBackgroundMessage(_customerBackgroundMessageHandler);
         await FirebaseCrashlytics.instance.setCrashlyticsCollectionEnabled(true);
         FlutterError.onError = (FlutterErrorDetails details) {
@@ -74,32 +81,37 @@ class AppFirebaseService {
     try {
       await initializeCore();
 
-      // Remote Config
-      try {
-        final rc = FirebaseRemoteConfig.instance;
-        await rc.setConfigSettings(RemoteConfigSettings(
-          fetchTimeout: const Duration(seconds: 10),
-          minimumFetchInterval: const Duration(hours: 1),
-        ));
-        await rc.fetchAndActivate();
-      } catch (e) {
-        debugPrint('[GeeneiFirebase] RemoteConfig skipped: $e');
-      }
+      // 1. Request Notification permission & init FCM FIRST (do not block behind Remote Config)
+      await _initMessaging();
 
-      // Analytics & Performance
+      // 2. Sequentially request Location permission after Notification dialog finishes
+      await _requestLocationPermission();
+
+      // 3. Analytics & Performance
       await _analytics?.setAnalyticsCollectionEnabled(true);
       await _performance?.setPerformanceCollectionEnabled(true);
       await _analytics?.logAppOpen();
 
-      // In-App Messaging
+      // 4. In-App Messaging
       if (!kIsWeb) {
         _inAppMessaging ??= FirebaseInAppMessaging.instance;
         await _inAppMessaging?.setAutomaticDataCollectionEnabled(true);
         await _inAppMessaging?.triggerEvent('app_launch');
       }
 
-      // FCM Messaging
-      await _initMessaging();
+      // 5. Remote Config (non-blocking)
+      unawaited(() async {
+        try {
+          final rc = FirebaseRemoteConfig.instance;
+          await rc.setConfigSettings(RemoteConfigSettings(
+            fetchTimeout: const Duration(seconds: 10),
+            minimumFetchInterval: const Duration(hours: 1),
+          ));
+          await rc.fetchAndActivate();
+        } catch (e) {
+          debugPrint('[GeeneiFirebase] RemoteConfig skipped: $e');
+        }
+      }());
     } catch (e, stack) {
       debugPrint('[GeeneiFirebase] Deferred init failed: $e\n$stack');
       if (!kIsWeb) {
@@ -129,15 +141,40 @@ class AppFirebaseService {
         unawaited(messaging.subscribeToTopic('all_customers'));
       }
 
-      FirebaseMessaging.onMessage.listen((RemoteMessage message) {
+      FirebaseMessaging.onMessage.listen((RemoteMessage message) async {
+        final title = message.notification?.title ?? message.data['title']?.toString() ?? 'Geenei';
+        final body = message.notification?.body ?? message.data['body']?.toString() ?? '';
         final type = message.data['type']?.toString() ?? 'general';
         unawaited(logEvent('push_notification_received', parameters: {
           'type': type,
           'foreground': 1,
         }));
+        if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android && (title.isNotEmpty || body.isNotEmpty)) {
+          try {
+            await _nativeNotifChannel.invokeMethod('showNotification', {
+              'title': title,
+              'body': body,
+            });
+          } catch (_) {}
+        }
       });
     } catch (e) {
       debugPrint('[GeeneiFirebase] Messaging init skipped: $e');
+    }
+  }
+
+  static Future<void> _requestLocationPermission() async {
+    if (kIsWeb) return;
+    try {
+      var permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) {
+        permission = await Geolocator.requestPermission();
+      }
+      unawaited(logEvent('location_permission_status', parameters: {
+        'status': permission.name,
+      }));
+    } catch (e) {
+      debugPrint('[GeeneiFirebase] Location permission skipped: $e');
     }
   }
 

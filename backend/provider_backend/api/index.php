@@ -54,12 +54,15 @@ try {
                 $res = $conn->query("SELECT setting_key, setting_value FROM `app_settings`");
                 $settings = [];
                 $baseUrl = ImageResizer::getBaseUrl();
+                $rootUrl = preg_replace('#/provider_backend/$#', '/', $baseUrl);
                 if ($res) {
                     while ($row = $res->fetch_assoc()) {
                         $val = $row['setting_value'];
-                        // If stored as relative path starting with assets/, normalize to full URL
-                        if (is_string($val) && str_starts_with($val, 'assets/')) {
-                            $val = $baseUrl . $val;
+                        if (is_string($val)) {
+                            $val = str_replace('/provider_backend/assets/', '/assets/', $val);
+                            if (str_starts_with($val, 'assets/')) {
+                                $val = $rootUrl . $val;
+                            }
                         }
                         $settings[$row['setting_key']] = $val;
                     }
@@ -67,37 +70,37 @@ try {
                 Response::success('Settings retrieved successfully', $settings);
             } elseif ($method === 'POST') {
                 $conn = Database::getConnection();
-                $settingsDir = dirname(__DIR__) . '/assets/images';
+                $settingsDir = dirname(__DIR__, 2) . '/assets/images';
                 if (!is_dir($settingsDir)) mkdir($settingsDir, 0755, true);
                 $baseUrl = ImageResizer::getBaseUrl();
+                $rootUrl = preg_replace('#/provider_backend/$#', '/', $baseUrl);
 
-                // Handle multipart file uploads with auto-resize to configured app dimensions
+                // Handle multipart file uploads
                 if (!empty($_FILES)) {
                     foreach ($_FILES as $key => $file) {
                         if (isset($file['error']) && $file['error'] === UPLOAD_ERR_OK) {
                             $tempSource = $file['tmp_name'];
-                            
+
                             if ($key === 'app_logo') {
-                                $filename = 'app_logo.webp';
+                                $filename = 'app_logo_' . time() . '.webp';
                                 $targetFile = $settingsDir . '/' . $filename;
                                 ImageResizer::resizeFit($tempSource, $targetFile, 512, 512);
-                            } elseif ($key === 'login_bg_image') {
-                                $filename = 'login_bg.webp';
+                            } elseif ($key === 'login_bg_image' || $key === 'register_bg_image') {
+                                // Preserve exact original width/height & aspect ratio without cropping
+                                $ext = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION)) ?: 'webp';
+                                $prefix = $key === 'login_bg_image' ? 'login_bg_' : 'register_bg_';
+                                $filename = $prefix . time() . '.' . $ext;
                                 $targetFile = $settingsDir . '/' . $filename;
-                                ImageResizer::resizeCover($tempSource, $targetFile, 1080, 1920);
-                            } elseif ($key === 'register_bg_image') {
-                                $filename = 'register_bg.webp';
-                                $targetFile = $settingsDir . '/' . $filename;
-                                ImageResizer::resizeCover($tempSource, $targetFile, 1920, 1080);
+                                move_uploaded_file($tempSource, $targetFile);
                             } else {
                                 $ext = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION)) ?: 'jpg';
                                 $filename = $key . '_' . time() . '.' . $ext;
                                 $targetFile = $settingsDir . '/' . $filename;
                                 move_uploaded_file($tempSource, $targetFile);
                             }
-                            
-                            // Store FULL URL directly in the database
-                            $inputData[$key] = $baseUrl . 'assets/images/' . $filename;
+
+                            // Store FULL shared assets URL directly in the database
+                            $inputData[$key] = $rootUrl . 'assets/images/' . $filename;
                         }
                     }
                 }

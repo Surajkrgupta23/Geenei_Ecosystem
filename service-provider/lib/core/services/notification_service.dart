@@ -5,6 +5,7 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../features/notifications/presentation/notifications_screen.dart';
 import '../../firebase_options.dart';
@@ -75,6 +76,23 @@ class NotificationService {
         );
       } catch (e) {
         debugPrint('[NotificationService] Permission request error: $e');
+      }
+
+      // Sequentially request Location permission for live GPS tracking
+      if (!kIsWeb) {
+        try {
+          var locPerm = await Geolocator.checkPermission();
+          if (locPerm == LocationPermission.denied) {
+            locPerm = await Geolocator.requestPermission();
+          }
+          unawaited(
+            AppFirebaseService.logEvent('location_permission_status', parameters: {
+              'status': locPerm.name,
+            }),
+          );
+        } catch (e) {
+          debugPrint('[NotificationService] Location permission error: $e');
+        }
       }
 
       if (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS) {

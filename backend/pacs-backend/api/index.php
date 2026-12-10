@@ -80,6 +80,74 @@ try {
             jsonOut(true, 'PACS backend is healthy', ['tables' => $status]);
             break;
 
+        case 'app-settings':
+            if ($method === 'POST') {
+                $sharedAssetsDir = dirname(__DIR__, 2) . '/assets/images';
+                if (!is_dir($sharedAssetsDir)) {
+                    mkdir($sharedAssetsDir, 0755, true);
+                }
+                $resizerPath = __DIR__ . '/../../provider_backend/app/Helpers/ImageResizer.php';
+                $hasResizer = file_exists($resizerPath);
+                if ($hasResizer) {
+                    require_once $resizerPath;
+                }
+
+                $postData = $_POST ?: $inputData;
+                if (!empty($_FILES)) {
+                    foreach ($_FILES as $key => $file) {
+                        if (isset($file['error']) && $file['error'] === UPLOAD_ERR_OK) {
+                            $tempSource = $file['tmp_name'];
+                            $ext = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION)) ?: 'webp';
+                            if ($key === 'pacs_app_logo' && $hasResizer) {
+                                $filename = 'pacs_app_logo_' . time() . '.webp';
+                                ImageResizer::resizeFit($tempSource, $sharedAssetsDir . '/' . $filename, 512, 512);
+                            } else {
+                                // Preserve exact original width/height & aspect ratio without cropping
+                                $filename = $key . '_' . time() . '.' . $ext;
+                                move_uploaded_file($tempSource, $sharedAssetsDir . '/' . $filename);
+                            }
+                            $postData[$key] = 'assets/images/' . $filename;
+                        }
+                    }
+                }
+
+                $stmt = $db->prepare(
+                    "INSERT INTO `app_settings` (`setting_key`, `setting_value`)
+                     VALUES (?, ?)
+                     ON DUPLICATE KEY UPDATE `setting_value` = VALUES(`setting_value`)"
+                );
+                foreach ($postData as $key => $val) {
+                    if (str_starts_with((string) $key, 'pacs_')) {
+                        $sVal = is_string($val) ? $val : json_encode($val);
+                        $stmt->bind_param('ss', $key, $sVal);
+                        $stmt->execute();
+                    }
+                }
+                jsonOut(true, 'PACS app settings updated', $postData);
+            }
+
+            $res = $db->query("SELECT setting_key, setting_value FROM `app_settings`");
+            $defaults = [
+                'pacs_app_name'        => 'Geenie-PACS',
+                'pacs_app_tagline'     => 'प्राथमिक कृषि ऋण सहकारी समिति',
+                'pacs_app_logo'        => 'assets/images/pacs_app_logo.png',
+                'pacs_login_bg_image'  => 'assets/images/pacs_login_bg.jpg',
+                'pacs_outer_bg_image'  => 'assets/images/pacs_outer_bg.jpg',
+                'pacs_support_helpline'=> '',
+                'pacs_support_email'   => '',
+            ];
+            if ($res) {
+                while ($row = $res->fetch_assoc()) {
+                    $k = (string) ($row['setting_key'] ?? '');
+                    $v = (string) ($row['setting_value'] ?? '');
+                    if ($k !== '' && $v !== '' && str_starts_with($k, 'pacs_')) {
+                        $defaults[$k] = $v;
+                    }
+                }
+            }
+            jsonOut(true, 'PACS app settings loaded', $defaults);
+            break;
+
         case 'districts':
             requireMethod('GET', $method);
             $res = $db->query(

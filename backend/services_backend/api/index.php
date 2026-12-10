@@ -75,6 +75,79 @@ switch ($action) {
     case 'booking-pay-review':
         $bookingCtrl->payAndReview($input);
         break;
+    case 'app-settings':
+        $conn = Database::getConnection();
+        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+            $sharedAssetsDir = dirname(__DIR__, 2) . '/assets/images';
+            if (!is_dir($sharedAssetsDir)) {
+                mkdir($sharedAssetsDir, 0755, true);
+            }
+            $resizerPath = __DIR__ . '/../../provider_backend/app/Helpers/ImageResizer.php';
+            $hasResizer = file_exists($resizerPath);
+            if ($hasResizer) {
+                require_once $resizerPath;
+            }
+
+            $postData = $_POST ?: $input;
+            if (!empty($_FILES)) {
+                foreach ($_FILES as $key => $file) {
+                    if (isset($file['error']) && $file['error'] === UPLOAD_ERR_OK) {
+                        $tempSource = $file['tmp_name'];
+                        $ext = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION)) ?: 'webp';
+                        if ($key === 'customer_app_logo' && $hasResizer) {
+                            $filename = 'customer_app_logo_' . time() . '.webp';
+                            ImageResizer::resizeFit($tempSource, $sharedAssetsDir . '/' . $filename, 512, 512);
+                        } else {
+                            // Preserve exact original width/height & aspect ratio without cropping
+                            $filename = $key . '_' . time() . '.' . $ext;
+                            move_uploaded_file($tempSource, $sharedAssetsDir . '/' . $filename);
+                        }
+                        $postData[$key] = 'assets/images/' . $filename;
+                    }
+                }
+            }
+
+            $stmt = $conn->prepare(
+                "INSERT INTO `app_settings` (`setting_key`, `setting_value`)
+                 VALUES (?, ?)
+                 ON DUPLICATE KEY UPDATE `setting_value` = VALUES(`setting_value`)"
+            );
+            foreach ($postData as $key => $val) {
+                if (str_starts_with((string) $key, 'customer_')) {
+                    $sVal = is_string($val) ? $val : json_encode($val);
+                    $stmt->bind_param('ss', $key, $sVal);
+                    $stmt->execute();
+                }
+            }
+            Response::success('Customer app settings updated', $postData);
+            break;
+        }
+
+        $res = $conn->query("SELECT setting_key, setting_value FROM `app_settings`");
+        $defaults = [
+            'customer_app_name'          => 'Geenei',
+            'customer_app_tagline'       => 'आपका विश्वसनीय सेवा साथी • Manpower Service Platform',
+            'customer_app_logo'          => 'assets/images/app_logo.png',
+            'customer_login_bg_image'    => 'assets/images/customer_login_bg.webp',
+            'customer_register_bg_image' => 'assets/images/register_bg.webp',
+            'customer_support_helpline'  => '',
+            'customer_support_email'     => '',
+            'customer_terms_text'        => "1. Geenei प्लेटफॉर्म पर दी गई सेवाएं सत्यापित सेवा साथियों द्वारा प्रदान की जाती हैं।\n\n2. बुकिंग कन्फर्म करने के बाद सेवा के समय सही पता और Start OTP साझा करना अनिवार्य है।\n\n3. सेवा शुल्क और GST बुकिंग के समय दिखाए गए रेट कार्ड के अनुसार लागू होंगे।\n\n4. आपका मोबाइल नंबर और लोकेशन केवल सेवा प्रदाता को असाइन करने व लाइव ट्रैकिंग के लिए उपयोग की जाएगी।",
+        ];
+        if ($res) {
+            while ($row = $res->fetch_assoc()) {
+                $k = (string) ($row['setting_key'] ?? '');
+                $v = (string) ($row['setting_value'] ?? '');
+                if ($k !== '' && $v !== '' && str_starts_with($k, 'customer_')) {
+                    if (str_contains($v, '/provider_backend/assets/')) {
+                        $v = 'assets/' . explode('/provider_backend/assets/', $v, 2)[1];
+                    }
+                    $defaults[$k] = $v;
+                }
+            }
+        }
+        Response::success('Customer app settings loaded', $defaults);
+        break;
     case 'media':
         $file = ltrim(str_replace('\\', '/', (string) ($_GET['file'] ?? '')), '/');
         if (!preg_match('#^(assets|uploads)/[A-Za-z0-9_./-]+$#', $file) || str_contains($file, '..')) {
