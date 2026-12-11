@@ -1,6 +1,10 @@
 # Flutter app build artifacts
+geenei/build/
+geenei/.dart_tool/
 geenei-provider/build/
 geenei-provider/.dart_tool/
+geenei-pacs/build/
+geenei-pacs/.dart_tool/
 
 # Archives & Backups
 *.zip
