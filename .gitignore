@@ -19,7 +19,6 @@ backend/logs/*
 !backend/logs/.gitkeep
 backend/storage/logs/*
 backend/config/firebase_service_account.json
-backend/.env
 
 # OS Files
 Thumbs.db
