@@ -1,6 +1,6 @@
 <?php
 /**
- * Cooperative Clap - Admin Login
+ * Geenei - Admin Login
  * Path: backend/admin/login.php
  */
 
@@ -33,7 +33,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $admin = $res->fetch_assoc();
             $stmt->close();
 
-            if ($admin && ($admin['password'] === $password || password_verify($password, $admin['password']))) {
+            $stored = (string) ($admin['password'] ?? '');
+            $isHashed = str_starts_with($stored, '$2y$') || str_starts_with($stored, '$2a$') || str_starts_with($stored, '$argon2');
+            $valid = $admin && ($isHashed ? password_verify($password, $stored) : ($stored !== '' && hash_equals($stored, $password)));
+            if ($valid) {
+                if (!$isHashed) {
+                    $newHash = password_hash($password, PASSWORD_BCRYPT);
+                    $upd = $db->prepare("UPDATE admins SET password = ? WHERE id = ?");
+                    if ($upd) {
+                        $upd->bind_param("si", $newHash, $admin['id']);
+                        $upd->execute();
+                        $upd->close();
+                    }
+                }
+                session_regenerate_id(true);
                 $_SESSION['admin_user'] = [
                     'id'       => $admin['id'],
                     'username' => $admin['username'],
@@ -46,7 +59,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $error = 'गलत Username या Password! कृपया पुनः प्रयास करें।';
             }
         } catch (Throwable $e) {
-            $error = 'Server Error: ' . $e->getMessage();
+            error_log('Admin login error: ' . $e->getMessage());
+            $error = 'सर्वर त्रुटि! कृपया थोड़ी देर बाद पुनः प्रयास करें।';
         }
     }
 }
@@ -56,7 +70,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Admin Login — Cooperative Clap</title>
+    <title>Admin Login — Geenei</title>
     <style>
         :root {
             --primary: #FF5E00;
@@ -182,9 +196,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     <div class="login-card">
         <div class="brand-header">
-            <div class="logo">CP</div>
+            <div class="logo">G</div>
             <h1>Admin Portal Login</h1>
-            <p>Cooperative Clap Central Ecosystem</p>
+            <p>Geenei Central Ecosystem</p>
         </div>
 
         <?php if (!empty($error)): ?>

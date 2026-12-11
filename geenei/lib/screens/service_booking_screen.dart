@@ -246,7 +246,11 @@ class _ServiceBookingScreenState extends State<ServiceBookingScreen> {
       body: Stack(
         fit: StackFit.expand,
         children: [
-          Image.asset('assets/images/register_bg.webp', fit: BoxFit.cover),
+          Image.network(
+            AppConfig.registerBgUrl,
+            fit: BoxFit.cover,
+            errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+          ),
           Container(color: Colors.white.withValues(alpha: 0.84)),
           ListView(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 110),

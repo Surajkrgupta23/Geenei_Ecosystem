@@ -1,5 +1,5 @@
 name: geenei
-description: Cooperative Clap - Customer Service Booking App (Phase 2 & Phase 3)
+description: Geenei - Customer Service Booking App
 publish_to: 'none'
 version: 1.0.0+1
 
@@ -38,5 +38,3 @@ flutter_launcher_icons:
 
 flutter:
   uses-material-design: true
-  assets:
-    - assets/images/

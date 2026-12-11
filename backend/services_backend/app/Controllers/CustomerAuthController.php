@@ -47,9 +47,20 @@ class CustomerAuthController {
         }
 
         $customer = $this->customerModel->findByPhoneOrEmail($identifier);
-        if (!$customer || $password !== $customer['password_hash']) {
+        if (!$customer) {
             Response::error('Invalid credentials.', null, 401);
             return;
+        }
+
+        $stored = (string) ($customer['password_hash'] ?? '');
+        $isHashed = str_starts_with($stored, '$2y$') || str_starts_with($stored, '$2a$') || str_starts_with($stored, '$argon2');
+        $valid = $isHashed ? password_verify($password, $stored) : ($stored !== '' && hash_equals($stored, $password));
+        if (!$valid) {
+            Response::error('Invalid credentials.', null, 401);
+            return;
+        }
+        if (!$isHashed) {
+            $this->customerModel->updatePasswordHash((int) $customer['id'], password_hash($password, PASSWORD_BCRYPT));
         }
 
         unset($customer['password_hash']);

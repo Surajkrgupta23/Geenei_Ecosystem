@@ -286,11 +286,7 @@ class _LoginScreenState extends State<LoginScreen> {
               height: double.infinity,
               decoration: isWide
                   ? BoxDecoration(
-                      image: DecorationImage(
-                        image: _resolveImageProvider(AppConfig.registerBgUrl, 'assets/images/register_bg.webp'),
-                        fit: BoxFit.fill,
-                        alignment: Alignment.topCenter,
-                      ),
+                      image: AppConfig.networkBgDecorationImage(AppConfig.registerBgUrl),
                     )
                   : null,
               child: Center(
@@ -322,11 +318,7 @@ class _LoginScreenState extends State<LoginScreen> {
                           height: containerHeight,
                           child: DecoratedBox(
                             decoration: BoxDecoration(
-                              image: DecorationImage(
-                                image: _resolveImageProvider(AppConfig.loginBgUrl, 'assets/images/login_bg.webp'),
-                                fit: BoxFit.fill,
-                                alignment: Alignment.topCenter,
-                              ),
+                              image: AppConfig.networkBgDecorationImage(AppConfig.loginBgUrl),
                             ),
                           ),
                         ),
@@ -766,14 +758,6 @@ class _LoginScreenState extends State<LoginScreen> {
         ),
       ),
     );
-  }
-
-  ImageProvider _resolveImageProvider(String path, String defaultAsset) {
-    if (path.startsWith('http://') || path.startsWith('https://')) {
-      final normalized = AppConfig.normalizeAssetUrl(path);
-      return NetworkImage(normalized);
-    }
-    return AssetImage(path.isNotEmpty ? path : defaultAsset);
   }
 
   void _showSupportSheet(BuildContext context) {

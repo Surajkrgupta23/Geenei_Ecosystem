@@ -1,20 +1,52 @@
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 
 class AppConfig {
   static String appName = 'Geenie-PACS';
   static String appTagline = 'प्राथमिक कृषि ऋण सहकारी समिति';
   static const String appVersion = '1.0.0';
+  static const String appPackageName = 'com.geenie.pacs';
 
-  static const String liveApiUrl = 'https://risingayodhya.com/cp_backend/pacs-backend/api/index.php';
-  static const String uploadsBaseUrl = 'https://risingayodhya.com/cp_backend/';
+  static const String liveBackendRoot = 'https://risingayodhya.com/cp_backend/';
+  static const String _localPathSuffix = '/CP-APPP/Geenei_Ecosystem/backend/';
 
-  static String loginBgUrl = '';
-  static String outerBgUrl = '';
-  static String appLogoUrl = '';
+  static bool get isLocal {
+    if (kIsWeb) {
+      final host = Uri.base.host.toLowerCase();
+      return kDebugMode ||
+          host == 'localhost' ||
+          host == '127.0.0.1' ||
+          host.startsWith('192.168.') ||
+          host.startsWith('10.') ||
+          Uri.base.path.contains('/CP-APPP/');
+    }
+    return kDebugMode;
+  }
+
+  static String get localBackendRoot {
+    if (kIsWeb) {
+      if (Uri.base.path.contains('/CP-APPP/')) {
+        return '${Uri.base.origin}$_localPathSuffix';
+      }
+      return 'http://localhost$_localPathSuffix';
+    }
+    if (defaultTargetPlatform == TargetPlatform.android) {
+      return 'http://10.0.2.2$_localPathSuffix';
+    }
+    return 'http://localhost$_localPathSuffix';
+  }
+
+  static String get liveApiUrl => '${liveBackendRoot}pacs-backend/api/index.php';
+  static String get localApiUrl => '${localBackendRoot}pacs-backend/api/index.php';
+  static String get uploadsBaseUrl => isLocal ? localBackendRoot : liveBackendRoot;
+
+  static String loginBgUrl = '${uploadsBaseUrl}assets/images/pacs_login_bg.jpg';
+  static String outerBgUrl = '${uploadsBaseUrl}assets/images/pacs_outer_bg.jpg';
+  static String appLogoUrl = '${uploadsBaseUrl}assets/images/pacs_app_logo.png';
   static String supportHelpline = '';
   static String supportEmail = '';
 
-  static String get baseUrl => liveApiUrl;
+  static String get baseUrl => isLocal ? localApiUrl : liveApiUrl;
 
   static String resolveUploadUrl(String? path) {
     final raw = (path ?? '').trim();

@@ -17,17 +17,17 @@ import 'features/verification/presentation/pending_screen.dart';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await NotificationService.initializeCore();
-  runApp(const CooperativeClapApp());
+  runApp(const GeeneiProviderApp());
 }
 
-class CooperativeClapApp extends StatefulWidget {
-  const CooperativeClapApp({super.key});
+class GeeneiProviderApp extends StatefulWidget {
+  const GeeneiProviderApp({super.key});
 
   @override
-  State<CooperativeClapApp> createState() => _CooperativeClapAppState();
+  State<GeeneiProviderApp> createState() => _GeeneiProviderAppState();
 }
 
-class _CooperativeClapAppState extends State<CooperativeClapApp>
+class _GeeneiProviderAppState extends State<GeeneiProviderApp>
     with WidgetsBindingObserver {
   @override
   void initState() {

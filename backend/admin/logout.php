@@ -1,6 +1,6 @@
 <?php
 /**
- * Cooperative Clap - Admin Logout
+ * Geenei - Admin Logout
  * Path: backend/admin/logout.php
  */
 

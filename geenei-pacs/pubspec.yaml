@@ -52,8 +52,6 @@ flutter:
 
   assets:
     - assets/
-    - assets/login_bg.jpg
-    - assets/register_bg.jpg
 
 
   # To add assets to your application, add an assets section, like this:

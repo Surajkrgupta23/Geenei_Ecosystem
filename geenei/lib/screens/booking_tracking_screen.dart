@@ -259,7 +259,7 @@ class _BookingTrackingScreenState extends State<BookingTrackingScreen> {
                 children: [
                   TileLayer(
                     urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                    userAgentPackageName: 'com.geenie.customer',
+                    userAgentPackageName: AppConfig.appPackageName,
                   ),
                   if (providerPoint != null)
                     PolylineLayer(

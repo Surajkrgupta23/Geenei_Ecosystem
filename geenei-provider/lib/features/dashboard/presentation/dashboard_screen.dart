@@ -243,12 +243,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
       body: Container(
         width: double.infinity,
         height: double.infinity,
-        decoration: const BoxDecoration(
-          image: DecorationImage(
-            image: AssetImage('assets/images/register_bg.webp'),
-            fit: BoxFit.fill,
-            alignment: Alignment.topCenter,
-          ),
+        decoration: BoxDecoration(
+          image: AppConfig.networkBgDecorationImage(AppConfig.registerBgUrl),
         ),
         child: SafeArea(
           child: Column(

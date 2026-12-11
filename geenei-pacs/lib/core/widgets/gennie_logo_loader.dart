@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
+import '../config/app_config.dart';
 import '../constants/colors.dart';
 
 /// Reusable animated Gennie logo loader used during data fetches and transitions.
@@ -839,11 +840,14 @@ class _AnimatedGennieEmblem extends StatelessWidget {
                     ],
                   ),
                   child: ClipOval(
-                    child: Image.asset(
-                      'assets/app_logo.png',
-                      fit: BoxFit.contain,
-                      gaplessPlayback: true,
-                    ),
+                    child: AppConfig.appLogoUrl.isNotEmpty
+                        ? Image.network(
+                            AppConfig.appLogoUrl,
+                            fit: BoxFit.contain,
+                            gaplessPlayback: true,
+                            errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                          )
+                        : const SizedBox.shrink(),
                   ),
                 ),
               ),

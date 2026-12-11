@@ -21,17 +21,14 @@ class _LoginScreenState extends State<LoginScreen> {
   bool _isRegister = false;
   bool _acceptedTerms = false;
   bool _loading = false;
+  bool _obscurePassword = true;
 
-  String _appName = 'Geenei';
-  String _appTagline = 'आपका विश्वसनीय सेवा साथी • Manpower Service Platform';
-  String _loginBgPath = 'assets/images/customer_login_bg.webp';
-  String _registerBgPath = 'assets/images/register_bg.webp';
-  String _appLogoPath = 'assets/images/app_logo.png';
-  String _termsText =
-      '1. Geenei प्लेटफॉर्म पर दी गई सेवाएं सत्यापित सेवा साथियों द्वारा प्रदान की जाती हैं।\n\n'
-      '2. बुकिंग कन्फर्म करने के बाद सेवा के समय सही पता और Start OTP साझा करना अनिवार्य है।\n\n'
-      '3. सेवा शुल्क और GST बुकिंग के समय दिखाए गए रेट कार्ड के अनुसार लागू होंगे।\n\n'
-      '4. आपका मोबाइल नंबर और लोकेशन केवल सेवा प्रदाता को असाइन करने व लाइव ट्रैकिंग के लिए उपयोग की जाएगी।';
+  String _appName = AppConfig.appName;
+  String _appTagline = AppConfig.appTagline;
+  String _loginBgPath = AppConfig.loginBgPath;
+  String _registerBgPath = AppConfig.registerBgPath;
+  String _appLogoPath = AppConfig.appLogoPath;
+  String _termsText = AppConfig.termsText;
 
   @override
   void initState() {
@@ -40,34 +37,16 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   Future<void> _loadAppSettings() async {
-    try {
-      final res = await ApiService.get('app-settings');
-      if (mounted && res['success'] == true && res['data'] is Map) {
-        final d = Map<String, dynamic>.from(res['data'] as Map);
-        setState(() {
-          if ((d['customer_app_name'] ?? '').toString().trim().isNotEmpty) {
-            _appName = d['customer_app_name'].toString().trim();
-          }
-          if ((d['customer_app_tagline'] ?? '').toString().trim().isNotEmpty) {
-            _appTagline = d['customer_app_tagline'].toString().trim();
-          }
-          if ((d['customer_login_bg_image'] ?? '').toString().trim().isNotEmpty) {
-            _loginBgPath = d['customer_login_bg_image'].toString().trim();
-          }
-          if ((d['customer_register_bg_image'] ?? '').toString().trim().isNotEmpty) {
-            _registerBgPath = d['customer_register_bg_image'].toString().trim();
-          }
-          if ((d['customer_app_logo'] ?? '').toString().trim().isNotEmpty) {
-            _appLogoPath = d['customer_app_logo'].toString().trim();
-          }
-          if ((d['customer_terms_text'] ?? '').toString().trim().isNotEmpty) {
-            _termsText = d['customer_terms_text'].toString().trim();
-          }
-        });
-      }
-    } catch (_) {
-      // Keep local defaults seamlessly on network failure
-    }
+    await AppConfig.loadDynamicSettings();
+    if (!mounted) return;
+    setState(() {
+      _appName = AppConfig.appName;
+      _appTagline = AppConfig.appTagline;
+      _loginBgPath = AppConfig.loginBgPath;
+      _registerBgPath = AppConfig.registerBgPath;
+      _appLogoPath = AppConfig.appLogoPath;
+      _termsText = AppConfig.termsText;
+    });
   }
 
   @override
@@ -201,10 +180,7 @@ class _LoginScreenState extends State<LoginScreen> {
             child: Image.network(
               AppConfig.resolveImageUrl(_isRegister ? _registerBgPath : _loginBgPath),
               fit: BoxFit.cover,
-              errorBuilder: (_, __, ___) => Image.asset(
-                _isRegister ? 'assets/images/register_bg.webp' : 'assets/images/login_bg.webp',
-                fit: BoxFit.cover,
-              ),
+              errorBuilder: (_, __, ___) => const SizedBox.shrink(),
             ),
           ),
           Positioned.fill(
@@ -231,7 +207,7 @@ class _LoginScreenState extends State<LoginScreen> {
             child: SafeArea(
               bottom: false,
               child: Padding(
-                padding: EdgeInsets.only(top: _isRegister ? 20 : 8),
+                padding: const EdgeInsets.only(top: 8),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -251,8 +227,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         width: 66,
                         height: 66,
                         fit: BoxFit.contain,
-                        errorBuilder: (_, __, ___) =>
-                            Image.asset('assets/images/app_logo.png', width: 66, height: 66),
+                        errorBuilder: (_, __, ___) => const SizedBox(width: 66, height: 66),
                       ),
                     ),
                     const SizedBox(height: 2),
@@ -272,19 +247,23 @@ class _LoginScreenState extends State<LoginScreen> {
             ),
           ),
 
-          // Scrollable Form Area (no card) - only inputs move slightly above keyboard
+          // Bottom-anchored Form Area (keeps workers photo completely clear)
           SafeArea(
             child: LayoutBuilder(
               builder: (context, constraints) {
                 const topHeaderReserve = 148.0;
+                final effectiveBottomInset = keyboardOpen
+                    ? (bottomInset - 80.0).clamp(0.0, double.infinity)
+                    : 0.0;
                 return SingleChildScrollView(
-                  padding: EdgeInsets.fromLTRB(24, topHeaderReserve, 24, 12 + bottomInset),
+                  padding: EdgeInsets.fromLTRB(24, topHeaderReserve, 24, 14 + effectiveBottomInset),
                   child: ConstrainedBox(
                     constraints: BoxConstraints(
-                      minHeight: (constraints.maxHeight - topHeaderReserve - 12 - bottomInset).clamp(0.0, double.infinity),
+                      minHeight: (constraints.maxHeight - topHeaderReserve - 14 - effectiveBottomInset)
+                          .clamp(0.0, double.infinity),
                     ),
                     child: Align(
-                      alignment: Alignment.bottomCenter,
+                      alignment: _isRegister ? Alignment.topCenter : Alignment.bottomCenter,
                       child: SizedBox(
                         width: 420,
                         child: Form(
@@ -293,6 +272,52 @@ class _LoginScreenState extends State<LoginScreen> {
                             mainAxisSize: MainAxisSize.min,
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
+                              // Creative Login / Register Header above inputs
+                              Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    _isRegister ? 'Create Account' : 'Welcome Back',
+                                    style: const TextStyle(
+                                      fontSize: 21,
+                                      fontWeight: FontWeight.w900,
+                                      color: AppConfig.darkColor,
+                                      letterSpacing: -0.3,
+                                      shadows: [
+                                        Shadow(color: Colors.white, blurRadius: 10),
+                                        Shadow(color: Colors.white, blurRadius: 4),
+                                      ],
+                                    ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    _isRegister
+                                        ? 'Fill your details to get started with Geenei'
+                                        : 'Sign in with your phone or email to continue',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      color: Colors.grey.shade800,
+                                      fontWeight: FontWeight.w700,
+                                      shadows: const [
+                                        Shadow(color: Colors.white, blurRadius: 10),
+                                        Shadow(color: Colors.white, blurRadius: 4),
+                                      ],
+                                    ),
+                                  ),
+                                  const SizedBox(height: 5),
+                                  Container(
+                                    width: 38,
+                                    height: 3.5,
+                                    decoration: BoxDecoration(
+                                      borderRadius: BorderRadius.circular(4),
+                                      gradient: const LinearGradient(
+                                        colors: [AppConfig.blueColor, AppConfig.primaryColor],
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 10),
                               if (_isRegister) ...[
                                 TextFormField(
                                   controller: _nameCtrl,
@@ -339,18 +364,27 @@ class _LoginScreenState extends State<LoginScreen> {
                                       ? 'Enter your phone or email'
                                       : null,
                                 ),
-                                const SizedBox(height: 12),
+                                const SizedBox(height: 10),
                               ],
                               TextFormField(
                                 controller: _passCtrl,
-                                obscureText: true,
+                                obscureText: _obscurePassword,
                                 style: const TextStyle(fontWeight: FontWeight.w600, color: AppConfig.darkColor),
-                                decoration: _fieldDecoration('Password', Icons.lock_outline),
+                                decoration: _fieldDecoration('Password', Icons.lock_outline).copyWith(
+                                  suffixIcon: IconButton(
+                                    icon: Icon(
+                                      _obscurePassword ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+                                      color: Colors.grey.shade600,
+                                      size: 20,
+                                    ),
+                                    onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
+                                  ),
+                                ),
                                 validator: (v) => (v == null || v.length < 4)
                                     ? 'Password must be at least 4 characters'
                                     : null,
                               ),
-                              const SizedBox(height: 12),
+                              const SizedBox(height: 10),
                               if (_isRegister) ...[
                                 Container(
                                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
@@ -414,7 +448,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                     backgroundColor: Colors.transparent,
                                     shadowColor: Colors.transparent,
                                     foregroundColor: Colors.white,
-                                    padding: const EdgeInsets.symmetric(vertical: 15),
+                                    padding: const EdgeInsets.symmetric(vertical: 13),
                                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                                   ),
                                   child: Text(
@@ -423,19 +457,30 @@ class _LoginScreenState extends State<LoginScreen> {
                                   ),
                                 ),
                               ),
-                              const SizedBox(height: 10),
+                              const SizedBox(height: 8),
                               TextButton(
                                 onPressed: () {
                                   _formKey.currentState?.reset();
                                   setState(() => _isRegister = !_isRegister);
                                 },
-                                child: Text(
-                                  _isRegister ? 'Already have an account? Login' : 'New here? Create Account',
-                                  style: const TextStyle(color: AppConfig.darkColor, fontWeight: FontWeight.bold),
+                                child: RichText(
+                                  text: TextSpan(
+                                    style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700),
+                                    children: [
+                                      TextSpan(
+                                        text: _isRegister ? 'Already have an account? ' : 'New here? ',
+                                        style: const TextStyle(color: AppConfig.darkColor),
+                                      ),
+                                      TextSpan(
+                                        text: _isRegister ? 'Login' : 'Create Account',
+                                        style: const TextStyle(color: AppConfig.primaryColor, fontWeight: FontWeight.w800),
+                                      ),
+                                    ],
+                                  ),
                                 ),
                               ),
                               if (!_isRegister && !keyboardOpen) ...[
-                                const SizedBox(height: 10),
+                                const SizedBox(height: 6),
                                 const Row(
                                   mainAxisAlignment: MainAxisAlignment.spaceAround,
                                   children: [
@@ -457,7 +502,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                   ],
                                 ),
                               ],
-                              const SizedBox(height: 6),
+                              const SizedBox(height: 4),
                             ],
                           ),
                         ),

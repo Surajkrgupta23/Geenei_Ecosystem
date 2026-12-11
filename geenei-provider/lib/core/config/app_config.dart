@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
 import '../network/api_client.dart';
 import '../services/remote_config_service.dart';
 
@@ -7,20 +8,52 @@ class AppConfig {
   static String appTagline = 'आपका विश्वसनीय सेवा साथी';
   static const String appVersion = '2.0.0';
   static const String environment = 'prod';
+  static const String appPackageName = 'com.geenei.serviceprovider';
+  static const String osmUserAgent = 'GeeneiProvider/2.0 (com.geenei.serviceprovider)';
 
   // Single Live & Local Backend Config
   static const String liveBackendRoot = 'https://risingayodhya.com/cp_backend/';
-  static const String localBackendRoot = 'http://localhost/CP-APPP/Geenei_Ecosystem/backend/';
-  static const String liveBaseUrl = '${liveBackendRoot}provider_backend/api/index.php';
-  static const String localBaseUrl = '${localBackendRoot}provider_backend/api/index.php';
+  static const String _localPathSuffix = '/CP-APPP/Geenei_Ecosystem/backend/';
+
+  static bool get isLocal {
+    if (kIsWeb) {
+      final host = Uri.base.host.toLowerCase();
+      return kDebugMode ||
+          host == 'localhost' ||
+          host == '127.0.0.1' ||
+          host.startsWith('192.168.') ||
+          host.startsWith('10.') ||
+          Uri.base.path.contains('/CP-APPP/');
+    }
+    return kDebugMode;
+  }
+
+  static String get localBackendRoot {
+    if (kIsWeb) {
+      if (Uri.base.path.contains('/CP-APPP/')) {
+        return '${Uri.base.origin}$_localPathSuffix';
+      }
+      return 'http://localhost$_localPathSuffix';
+    }
+    if (defaultTargetPlatform == TargetPlatform.android) {
+      return 'http://10.0.2.2$_localPathSuffix';
+    }
+    return 'http://localhost$_localPathSuffix';
+  }
+
+  static String get liveBaseUrl => '${liveBackendRoot}provider_backend/api/index.php';
+  static String get localBaseUrl => '${localBackendRoot}provider_backend/api/index.php';
 
   static String get backendRoot {
-    return liveBackendRoot.endsWith('/')
-        ? liveBackendRoot.substring(0, liveBackendRoot.length - 1)
-        : liveBackendRoot;
+    final root = isLocal ? localBackendRoot : liveBackendRoot;
+    return root.endsWith('/') ? root.substring(0, root.length - 1) : root;
   }
 
   static String get baseUrl {
+    if (isLocal) {
+      return localBaseUrl;
+    }
+
     final remoteOverride = RemoteConfigService.apiBaseUrlOverride;
     if (remoteOverride.startsWith('http://') || remoteOverride.startsWith('https://')) {
       return remoteOverride;
@@ -66,6 +99,17 @@ class AppConfig {
       }
     }
     return url;
+  }
+
+  /// Build a network-only background DecorationImage with no local asset fallback.
+  static DecorationImage? networkBgDecorationImage(String rawUrl) {
+    final url = normalizeAssetUrl(rawUrl.trim());
+    if (!url.startsWith('http://') && !url.startsWith('https://')) return null;
+    return DecorationImage(
+      image: NetworkImage(url),
+      fit: BoxFit.fill,
+      alignment: Alignment.topCenter,
+    );
   }
 
   // Dynamic Full Asset Paths derived from [backendRootUrl] (overridden by API/Remote Config)

@@ -4,8 +4,6 @@ class ApiEndpoints {
   static const String tehseels     = 'tehseels';
   static const String blocks       = 'blocks';
   static const String pacs         = 'pacs';
-  static const String sendOtp      = 'send-otp';
-  static const String verifyOtp    = 'verify-otp';
   static const String register     = 'register';
   static const String login        = 'login';
   static const String status              = 'status';

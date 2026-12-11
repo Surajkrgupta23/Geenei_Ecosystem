@@ -78,6 +78,14 @@ switch ($action) {
     case 'app-settings':
         $conn = Database::getConnection();
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+            if (session_status() === PHP_SESSION_NONE) {
+                session_start();
+            }
+            if (!isset($_SESSION['admin_user'])) {
+                Response::error('Unauthorized: Admin session required', null, 401);
+                break;
+            }
+
             $sharedAssetsDir = dirname(__DIR__, 2) . '/assets/images';
             if (!is_dir($sharedAssetsDir)) {
                 mkdir($sharedAssetsDir, 0755, true);
@@ -88,18 +96,24 @@ switch ($action) {
                 require_once $resizerPath;
             }
 
+            $allowedExts = ['webp', 'png', 'jpg', 'jpeg'];
             $postData = $_POST ?: $input;
             if (!empty($_FILES)) {
                 foreach ($_FILES as $key => $file) {
                     if (isset($file['error']) && $file['error'] === UPLOAD_ERR_OK) {
                         $tempSource = $file['tmp_name'];
-                        $ext = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION)) ?: 'webp';
+                        $ext = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION));
+                        if (!in_array($ext, $allowedExts, true) || @getimagesize($tempSource) === false) {
+                            Response::error('Invalid image file uploaded for ' . $key, null, 400);
+                            break 2;
+                        }
                         if ($key === 'customer_app_logo' && $hasResizer) {
                             $filename = 'customer_app_logo_' . time() . '.webp';
                             ImageResizer::resizeFit($tempSource, $sharedAssetsDir . '/' . $filename, 512, 512);
                         } else {
                             // Preserve exact original width/height & aspect ratio without cropping
-                            $filename = $key . '_' . time() . '.' . $ext;
+                            $safeKey = preg_replace('/[^a-zA-Z0-9_-]/', '', (string) $key) ?: 'asset';
+                            $filename = $safeKey . '_' . time() . '.' . $ext;
                             move_uploaded_file($tempSource, $sharedAssetsDir . '/' . $filename);
                         }
                         $postData[$key] = 'assets/images/' . $filename;

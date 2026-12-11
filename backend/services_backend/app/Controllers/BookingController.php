@@ -40,7 +40,8 @@ class BookingController {
             $result = $this->bookingModel->createWithItems($input, $items);
             Response::success('Booking confirmed!', $result, 201);
         } catch (Throwable $e) {
-            Response::error($e->getMessage(), null, 500);
+            error_log('Booking create error: ' . $e->getMessage());
+            Response::error('Failed to create booking.', null, 500);
         }
     }
 

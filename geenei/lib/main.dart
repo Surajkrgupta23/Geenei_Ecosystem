@@ -16,6 +16,10 @@ Future<void> main() async {
   if (saved != null && saved.isNotEmpty) {
     customer = jsonDecode(saved) as Map<String, dynamic>;
   }
+  await AppConfig.loadDynamicSettings().timeout(
+    const Duration(seconds: 3),
+    onTimeout: () {},
+  );
   runApp(GeeniApp(initialCustomer: customer));
   WidgetsBinding.instance.addPostFrameCallback((_) {
     unawaited(AppFirebaseService.initializeDeferred());

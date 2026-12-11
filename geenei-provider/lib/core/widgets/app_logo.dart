@@ -15,33 +15,16 @@ class AppLogo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final url = AppConfig.appLogoUrl.trim();
-    if (url.startsWith('http://') || url.startsWith('https://')) {
-      final normalized = AppConfig.normalizeAssetUrl(url);
-      return Image.network(
-        normalized,
-        width: width,
-        height: height,
-        fit: fit,
-        errorBuilder: (_, __, ___) => Image.asset(
-          'assets/images/app_logo.webp',
-          width: width,
-          height: height,
-          fit: fit,
-        ),
-      );
+    final url = AppConfig.normalizeAssetUrl(AppConfig.appLogoUrl.trim());
+    if (!url.startsWith('http://') && !url.startsWith('https://')) {
+      return SizedBox(width: width, height: height);
     }
-    return Image.asset(
-      url.isNotEmpty ? url : 'assets/images/app_logo.webp',
+    return Image.network(
+      url,
       width: width,
       height: height,
       fit: fit,
-      errorBuilder: (_, __, ___) => Image.asset(
-        'assets/images/app_logo.webp',
-        width: width,
-        height: height,
-        fit: fit,
-      ),
+      errorBuilder: (_, __, ___) => SizedBox(width: width, height: height),
     );
   }
 }

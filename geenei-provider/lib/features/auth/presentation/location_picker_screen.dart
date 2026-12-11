@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:dio/dio.dart';
+import '../../../core/config/app_config.dart';
 import '../../../core/constants/colors.dart';
 
 enum MapType { street, satellite, terrain }
@@ -294,7 +295,7 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
         },
         options: Options(
           headers: {
-            'User-Agent': 'CooperativeClap/1.0 (service-provider-app)',
+            'User-Agent': AppConfig.osmUserAgent,
           },
         ),
       );
@@ -604,7 +605,7 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
             children: [
               TileLayer(
                 urlTemplate: _getTileUrl(_selectedMapType),
-                userAgentPackageName: 'com.cooperativeclap.provider',
+                userAgentPackageName: AppConfig.appPackageName,
               ),
               CircleLayer(
                 circles: [

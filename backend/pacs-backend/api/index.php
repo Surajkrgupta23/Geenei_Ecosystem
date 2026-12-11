@@ -82,6 +82,13 @@ try {
 
         case 'app-settings':
             if ($method === 'POST') {
+                if (session_status() === PHP_SESSION_NONE) {
+                    session_start();
+                }
+                if (!isset($_SESSION['admin_user'])) {
+                    jsonOut(false, 'Unauthorized: Admin session required', null, null, 401);
+                }
+
                 $sharedAssetsDir = dirname(__DIR__, 2) . '/assets/images';
                 if (!is_dir($sharedAssetsDir)) {
                     mkdir($sharedAssetsDir, 0755, true);
@@ -92,18 +99,23 @@ try {
                     require_once $resizerPath;
                 }
 
+                $allowedExts = ['webp', 'png', 'jpg', 'jpeg'];
                 $postData = $_POST ?: $inputData;
                 if (!empty($_FILES)) {
                     foreach ($_FILES as $key => $file) {
                         if (isset($file['error']) && $file['error'] === UPLOAD_ERR_OK) {
                             $tempSource = $file['tmp_name'];
-                            $ext = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION)) ?: 'webp';
+                            $ext = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION));
+                            if (!in_array($ext, $allowedExts, true) || @getimagesize($tempSource) === false) {
+                                jsonOut(false, 'Invalid image file uploaded for ' . $key, null, null, 400);
+                            }
                             if ($key === 'pacs_app_logo' && $hasResizer) {
                                 $filename = 'pacs_app_logo_' . time() . '.webp';
                                 ImageResizer::resizeFit($tempSource, $sharedAssetsDir . '/' . $filename, 512, 512);
                             } else {
                                 // Preserve exact original width/height & aspect ratio without cropping
-                                $filename = $key . '_' . time() . '.' . $ext;
+                                $safeKey = preg_replace('/[^a-zA-Z0-9_-]/', '', (string) $key) ?: 'asset';
+                                $filename = $safeKey . '_' . time() . '.' . $ext;
                                 move_uploaded_file($tempSource, $sharedAssetsDir . '/' . $filename);
                             }
                             $postData[$key] = 'assets/images/' . $filename;
@@ -565,5 +577,6 @@ try {
             break;
     }
 } catch (Throwable $e) {
-    jsonOut(false, 'Internal Server Error: ' . $e->getMessage(), null, null, 500);
+    error_log('PACS API error: ' . $e->getMessage());
+    jsonOut(false, 'Internal Server Error', null, null, 500);
 }

@@ -32,10 +32,20 @@ class Customer {
     }
 
     public function create(string $name, string $phone, ?string $email, string $password): int {
+        $hash = password_hash($password, PASSWORD_BCRYPT);
         $stmt = $this->db->prepare("INSERT INTO customers (name, phone, email, password_hash) VALUES (?, ?, ?, ?)");
-        $stmt->bind_param("ssss", $name, $phone, $email, $password);
+        $stmt->bind_param("ssss", $name, $phone, $email, $hash);
         $stmt->execute();
         return (int) $this->db->insert_id;
+    }
+
+    public function updatePasswordHash(int $id, string $hash): void {
+        $stmt = $this->db->prepare("UPDATE customers SET password_hash = ? WHERE id = ?");
+        if ($stmt) {
+            $stmt->bind_param("si", $hash, $id);
+            $stmt->execute();
+            $stmt->close();
+        }
     }
 
     public function updateLocation(int $customerId, string $address, float $lat, float $lng): bool {

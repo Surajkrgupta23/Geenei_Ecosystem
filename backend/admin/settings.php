@@ -27,7 +27,7 @@ require __DIR__ . '/includes/header.php';
                         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 20px;">
                             <div class="form-group">
                                 <label style="display: block; font-weight: 700; font-size: 13px; margin-bottom: 8px; color: #334155;">Company / App Name</label>
-                                <input type="text" id="setting-app-name" class="modal-input" style="width: 100%; border: 1.5px solid #CBD5E1; border-radius: 10px; padding: 10px 14px; font-size: 14px;" required placeholder="Cooperative Clap">
+                                <input type="text" id="setting-app-name" class="modal-input" style="width: 100%; border: 1.5px solid #CBD5E1; border-radius: 10px; padding: 10px 14px; font-size: 14px;" required placeholder="Geenei">
                             </div>
 
                             <div class="form-group">
@@ -48,7 +48,7 @@ require __DIR__ . '/includes/header.php';
                                 </div>
                                 <div class="form-group">
                                     <label style="display: block; font-weight: 700; font-size: 12.5px; margin-bottom: 6px; color: #475569;">✉️ Support Email Address</label>
-                                    <input type="email" id="setting-support-email" class="modal-input" style="width: 100%; border: 1.5px solid #CBD5E1; border-radius: 10px; padding: 9px 12px; font-size: 13.5px;" placeholder="support@cooperativeclap.com">
+                                    <input type="email" id="setting-support-email" class="modal-input" style="width: 100%; border: 1.5px solid #CBD5E1; border-radius: 10px; padding: 9px 12px; font-size: 13.5px;" placeholder="support@geenei.in">
                                 </div>
                             </div>
                             <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px;">
@@ -172,7 +172,7 @@ require __DIR__ . '/includes/header.php';
                             </div>
                             <div class="form-group">
                                 <label style="display: block; font-weight: 700; font-size: 13px; margin-bottom: 8px; color: #334155;">✉️ Customer Support Email</label>
-                                <input type="email" id="cust-support-email" class="modal-input" style="width: 100%; border: 1.5px solid #CBD5E1; border-radius: 10px; padding: 10px 14px; font-size: 14px;" placeholder="support@cooperativeclap.com">
+                                <input type="email" id="cust-support-email" class="modal-input" style="width: 100%; border: 1.5px solid #CBD5E1; border-radius: 10px; padding: 10px 14px; font-size: 14px;" placeholder="support@geenei.in">
                             </div>
                         </div>
 
@@ -263,7 +263,7 @@ require __DIR__ . '/includes/header.php';
                             </div>
                             <div class="form-group">
                                 <label style="display: block; font-weight: 700; font-size: 13px; margin-bottom: 8px; color: #334155;">✉️ PACS Support Email</label>
-                                <input type="email" id="pacs-support-email" class="modal-input" style="width: 100%; border: 1.5px solid #CBD5E1; border-radius: 10px; padding: 10px 14px; font-size: 14px;" placeholder="support@cooperativeclap.com">
+                                <input type="email" id="pacs-support-email" class="modal-input" style="width: 100%; border: 1.5px solid #CBD5E1; border-radius: 10px; padding: 10px 14px; font-size: 14px;" placeholder="support@geenei.in">
                             </div>
                         </div>
 

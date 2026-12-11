@@ -69,17 +69,29 @@ try {
                 }
                 Response::success('Settings retrieved successfully', $settings);
             } elseif ($method === 'POST') {
+                if (session_status() === PHP_SESSION_NONE) {
+                    session_start();
+                }
+                if (!isset($_SESSION['admin_user'])) {
+                    Response::error('Unauthorized: Admin session required', null, 401);
+                }
+
                 $conn = Database::getConnection();
                 $settingsDir = dirname(__DIR__, 2) . '/assets/images';
                 if (!is_dir($settingsDir)) mkdir($settingsDir, 0755, true);
                 $baseUrl = ImageResizer::getBaseUrl();
                 $rootUrl = preg_replace('#/provider_backend/$#', '/', $baseUrl);
 
-                // Handle multipart file uploads
+                // Handle multipart file uploads (strict image validation)
+                $allowedExts = ['webp', 'png', 'jpg', 'jpeg'];
                 if (!empty($_FILES)) {
                     foreach ($_FILES as $key => $file) {
                         if (isset($file['error']) && $file['error'] === UPLOAD_ERR_OK) {
                             $tempSource = $file['tmp_name'];
+                            $ext = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION));
+                            if (!in_array($ext, $allowedExts, true) || @getimagesize($tempSource) === false) {
+                                Response::error('Invalid image file uploaded for ' . $key, null, 400);
+                            }
 
                             if ($key === 'app_logo') {
                                 $filename = 'app_logo_' . time() . '.webp';
@@ -87,14 +99,13 @@ try {
                                 ImageResizer::resizeFit($tempSource, $targetFile, 512, 512);
                             } elseif ($key === 'login_bg_image' || $key === 'register_bg_image') {
                                 // Preserve exact original width/height & aspect ratio without cropping
-                                $ext = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION)) ?: 'webp';
                                 $prefix = $key === 'login_bg_image' ? 'login_bg_' : 'register_bg_';
                                 $filename = $prefix . time() . '.' . $ext;
                                 $targetFile = $settingsDir . '/' . $filename;
                                 move_uploaded_file($tempSource, $targetFile);
                             } else {
-                                $ext = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION)) ?: 'jpg';
-                                $filename = $key . '_' . time() . '.' . $ext;
+                                $safeKey = preg_replace('/[^a-zA-Z0-9_-]/', '', (string) $key) ?: 'asset';
+                                $filename = $safeKey . '_' . time() . '.' . $ext;
                                 $targetFile = $settingsDir . '/' . $filename;
                                 move_uploaded_file($tempSource, $targetFile);
                             }
@@ -169,22 +180,6 @@ try {
                     $blockId ? (string)$blockId : null,
                     $tehseelId ? (string)$tehseelId : null
                 ));
-            } else {
-                Response::error('Method not allowed', null, 405);
-            }
-            break;
-
-        case 'send-otp':
-            if ($method === 'POST') {
-                $authController->sendOtp($inputData);
-            } else {
-                Response::error('Method not allowed', null, 405);
-            }
-            break;
-
-        case 'verify-otp':
-            if ($method === 'POST') {
-                $authController->verifyOtp($inputData);
             } else {
                 Response::error('Method not allowed', null, 405);
             }

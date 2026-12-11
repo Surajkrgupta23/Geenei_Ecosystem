@@ -48,7 +48,11 @@ class _RateCardScreenState extends State<RateCardScreen> {
       body: Stack(
         fit: StackFit.expand,
         children: [
-          Image.asset('assets/images/register_bg.webp', fit: BoxFit.cover),
+          Image.network(
+            AppConfig.registerBgUrl,
+            fit: BoxFit.cover,
+            errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+          ),
           Container(color: Colors.white.withValues(alpha: 0.84)),
           _loading
               ? const Center(child: CircularProgressIndicator(color: AppConfig.primaryColor))

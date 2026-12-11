@@ -355,12 +355,10 @@ class _PacsLoginScreenState extends State<PacsLoginScreen> {
           return Container(
             width: double.infinity,
             height: double.infinity,
-            decoration: isWide
+            decoration: isWide && AppConfig.outerBgUrl.isNotEmpty
                 ? BoxDecoration(
                     image: DecorationImage(
-                      image: AppConfig.outerBgUrl.isNotEmpty
-                          ? NetworkImage(AppConfig.outerBgUrl) as ImageProvider
-                          : const AssetImage('assets/register_bg.jpg'),
+                      image: NetworkImage(AppConfig.outerBgUrl),
                       fit: BoxFit.cover,
                     ),
                   )
@@ -380,12 +378,12 @@ class _PacsLoginScreenState extends State<PacsLoginScreen> {
                           ),
                         ]
                       : const [],
-                  image: DecorationImage(
-                    image: AppConfig.loginBgUrl.isNotEmpty
-                        ? NetworkImage(AppConfig.loginBgUrl) as ImageProvider
-                        : const AssetImage('assets/login_bg.jpg'),
-                    fit: BoxFit.fill,
-                  ),
+                  image: AppConfig.loginBgUrl.isNotEmpty
+                      ? DecorationImage(
+                          image: NetworkImage(AppConfig.loginBgUrl),
+                          fit: BoxFit.fill,
+                        )
+                      : null,
                 ),
                 child: ClipRRect(
                   borderRadius: isWide ? BorderRadius.circular(28) : BorderRadius.zero,

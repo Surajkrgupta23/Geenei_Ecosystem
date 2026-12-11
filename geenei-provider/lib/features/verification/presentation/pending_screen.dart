@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:dio/dio.dart';
 import 'package:image_picker/image_picker.dart';
+import '../../../core/config/app_config.dart';
 import '../../../core/constants/colors.dart';
 import '../../../core/constants/api_endpoints.dart';
 import '../../../core/network/api_client.dart';
@@ -676,12 +677,8 @@ class _PendingScreenState extends State<PendingScreen> {
           : Container(
         width: double.infinity,
         height: double.infinity,
-        decoration: const BoxDecoration(
-          image: DecorationImage(
-            image: AssetImage('assets/images/register_bg.webp'),
-            fit: BoxFit.fill,
-            alignment: Alignment.topCenter,
-          ),
+        decoration: BoxDecoration(
+          image: AppConfig.networkBgDecorationImage(AppConfig.registerBgUrl),
         ),
         child: SafeArea(
           child: Column(

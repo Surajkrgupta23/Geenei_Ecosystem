@@ -1,4 +1,4 @@
-# Cooperative Clap - Ecosystem Architecture, Structure & Workflow
+# Geenei - Ecosystem Architecture, Structure & Workflow
 ## Centralized Backend, Web Admin Panel & Multi-App Setup
 
 ---

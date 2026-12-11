@@ -1,6 +1,6 @@
 <?php
 /**
- * Cooperative Clap - Central Web Admin Portal
+ * Geenei - Central Web Admin Portal
  * Path: backend/admin/index.php
  * Modern Dashboard with Left Sidebar Navigation & Multi-App Management
  */
@@ -23,7 +23,7 @@ $pageDesc = $pageDesc ?? 'Review and manage partner verification status across t
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Admin Dashboard — Cooperative Clap</title>
+    <title>Admin Dashboard — Geenei</title>
     <style>
         :root {
             --primary: #FF5E00;
@@ -864,9 +864,9 @@ $pageDesc = $pageDesc ?? 'Review and manage partner verification status across t
         <div>
             <!-- Brand -->
             <div class="sidebar-brand">
-                <div class="brand-logo">CP</div>
+                <div class="brand-logo">G</div>
                 <div class="brand-text">
-                    <h1>Cooperative Clap</h1>
+                    <h1>Geenei</h1>
                     <p>Central Admin Portal</p>
                 </div>
             </div>

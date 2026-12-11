@@ -257,7 +257,11 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
       body: Stack(
         fit: StackFit.expand,
         children: [
-          Image.asset('assets/images/register_bg.webp', fit: BoxFit.cover),
+          Image.network(
+            AppConfig.registerBgUrl,
+            fit: BoxFit.cover,
+            errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+          ),
           Container(color: Colors.white.withValues(alpha: 0.78)),
           SafeArea(
             bottom: false,
@@ -398,7 +402,13 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                 children: [
                   ClipRRect(
                     borderRadius: BorderRadius.circular(12),
-                    child: Image.asset('assets/images/app_logo.png', width: 40, height: 40, fit: BoxFit.cover),
+                    child: Image.network(
+                      AppConfig.appLogoUrl,
+                      width: 40,
+                      height: 40,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, __, ___) => const SizedBox(width: 40, height: 40),
+                    ),
                   ),
                   const SizedBox(width: 10),
                   const Expanded(
