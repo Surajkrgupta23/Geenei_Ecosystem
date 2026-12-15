@@ -56,15 +56,16 @@ class Service {
         $taxPct = number_format((float) ($data['tax_percentage'] ?? 0), 2, '.', '');
         $duration = !empty($data['duration_minutes']) ? (int) $data['duration_minutes'] : null;
         $displayOrder = (int) ($data['display_order'] ?? 0);
+        $metadataJson = $data['metadata_json'] ?? null;
         $isActive = isset($data['is_active']) ? (int) $data['is_active'] : 1;
 
         $stmt = $this->db->prepare(
             "INSERT INTO services
-                (category_id, name, slug, description, image_url, base_price, pricing_type, tax_percentage, duration_minutes, display_order, is_active)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+                (category_id, name, slug, description, image_url, base_price, pricing_type, tax_percentage, duration_minutes, display_order, metadata_json, is_active)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
         );
         $stmt->bind_param(
-            "isssssssiii",
+            "isssssssiisi",
             $categoryId,
             $name,
             $slug,
@@ -75,6 +76,7 @@ class Service {
             $taxPct,
             $duration,
             $displayOrder,
+            $metadataJson,
             $isActive
         );
         $stmt->execute();
@@ -92,6 +94,7 @@ class Service {
         $taxPct = number_format((float) ($data['tax_percentage'] ?? 0), 2, '.', '');
         $duration = !empty($data['duration_minutes']) ? (int) $data['duration_minutes'] : null;
         $displayOrder = (int) ($data['display_order'] ?? 0);
+        $metadataJson = $data['metadata_json'] ?? null;
         $isActive = isset($data['is_active']) ? (int) $data['is_active'] : 1;
 
         if (!empty($data['image_url'])) {
@@ -99,10 +102,10 @@ class Service {
             $stmt = $this->db->prepare(
                 "UPDATE services SET category_id = ?, name = ?, description = ?, image_url = ?,
                  base_price = ?, pricing_type = ?, tax_percentage = ?, duration_minutes = ?,
-                 display_order = ?, is_active = ? WHERE id = ? AND deleted_at IS NULL"
+                 display_order = ?, metadata_json = ?, is_active = ? WHERE id = ? AND deleted_at IS NULL"
             );
             $stmt->bind_param(
-                "issssssiiii",
+                "issssssiisii",
                 $categoryId,
                 $name,
                 $desc,
@@ -112,6 +115,7 @@ class Service {
                 $taxPct,
                 $duration,
                 $displayOrder,
+                $metadataJson,
                 $isActive,
                 $id
             );
@@ -119,10 +123,10 @@ class Service {
             $stmt = $this->db->prepare(
                 "UPDATE services SET category_id = ?, name = ?, description = ?,
                  base_price = ?, pricing_type = ?, tax_percentage = ?, duration_minutes = ?,
-                 display_order = ?, is_active = ? WHERE id = ? AND deleted_at IS NULL"
+                 display_order = ?, metadata_json = ?, is_active = ? WHERE id = ? AND deleted_at IS NULL"
             );
             $stmt->bind_param(
-                "isssssiiii",
+                "isssssiisii",
                 $categoryId,
                 $name,
                 $desc,
@@ -131,6 +135,7 @@ class Service {
                 $taxPct,
                 $duration,
                 $displayOrder,
+                $metadataJson,
                 $isActive,
                 $id
             );

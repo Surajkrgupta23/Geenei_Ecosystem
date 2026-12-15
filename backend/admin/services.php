@@ -166,6 +166,21 @@ require __DIR__ . '/includes/header.php';
         await loadServices();
     }
 
+    function formatCategoryIcon(icon) {
+        const raw = String(icon || '').trim();
+        if (!raw) return '🛠️';
+        if (!raw.startsWith('fa-') && !raw.includes('fa-')) return raw;
+        if (raw.includes('scissors')) return '✂️';
+        if (raw.includes('hammer')) return '🔨';
+        if (raw.includes('paint')) return '🎨';
+        if (raw.includes('broom')) return '🧹';
+        if (raw.includes('snowflake')) return '❄️';
+        if (raw.includes('faucet') || raw.includes('droplet')) return '🚰';
+        if (raw.includes('bolt')) return '⚡';
+        if (raw.includes('wrench')) return '🔧';
+        return '🛠️';
+    }
+
     async function loadCategoriesDropdown() {
         try {
             const res = await fetch(`${API_URL}?action=admin-list-categories`);
@@ -177,8 +192,9 @@ require __DIR__ . '/includes/header.php';
                 filterSel.innerHTML = '<option value="">All Categories</option>';
                 modalSel.innerHTML = '<option value="">Select Category</option>';
                 categoriesList.forEach(c => {
-                    filterSel.innerHTML += `<option value="${c.id}">${c.icon || ''} ${c.name}</option>`;
-                    modalSel.innerHTML += `<option value="${c.id}">${c.icon || ''} ${c.name}</option>`;
+                    const iconTxt = formatCategoryIcon(c.icon);
+                    filterSel.innerHTML += `<option value="${c.id}">${iconTxt} ${c.name}</option>`;
+                    modalSel.innerHTML += `<option value="${c.id}">${iconTxt} ${c.name}</option>`;
                 });
             }
         } catch (e) { console.error(e); }
@@ -219,7 +235,7 @@ require __DIR__ . '/includes/header.php';
                 <tr>
                     <td>${imgHtml}</td>
                     <td><strong>${s.name}</strong><br><small style="color:#64748b;">${s.duration_minutes ? s.duration_minutes + ' mins' : ''}</small></td>
-                    <td>${s.category_icon || ''} ${s.category_name}</td>
+                    <td>${formatCategoryIcon(s.category_icon)} ${s.category_name}</td>
                     <td><strong>₹${parseFloat(s.base_price).toFixed(2)}</strong></td>
                     <td><span style="text-transform:capitalize;">${s.pricing_type.replace('_', ' ')}</span></td>
                     <td>${parseFloat(s.tax_percentage).toFixed(2)}%</td>
@@ -238,6 +254,9 @@ require __DIR__ . '/includes/header.php';
         document.getElementById('service-form').reset();
         document.getElementById('srv-id').value = '';
         document.getElementById('srv-image-preview').innerHTML = '';
+        existingExtraImages = [];
+        newExtraFiles = [];
+        renderExtraImages();
         document.getElementById('srv-reason-group').style.display = 'none';
         document.getElementById('service-modal-title').innerText = '➕ Add New Service';
         document.getElementById('service-modal').classList.add('active');
