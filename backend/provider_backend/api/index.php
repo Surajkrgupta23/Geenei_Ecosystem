@@ -378,6 +378,14 @@ try {
             }
             break;
 
+        case 'admin-update-category':
+            if ($method === 'POST') {
+                $adminController->updateCategory($_POST ?: $inputData);
+            } else {
+                Response::error('Method not allowed', null, 405);
+            }
+            break;
+
         case 'admin-update-category-image':
             if ($method === 'POST') {
                 $adminController->updateCategoryImage($_POST ?: $inputData);

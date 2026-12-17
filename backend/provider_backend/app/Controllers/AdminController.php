@@ -314,6 +314,38 @@ class AdminController {
     }
 
     /**
+     * Update full category details by Admin
+     * POST /api?action=admin-update-category
+     */
+    public function updateCategory(array $input): void {
+        $id = (int)($input['id'] ?? 0);
+        $name = trim($input['name'] ?? '');
+        $icon = trim($input['icon'] ?? '🛠️') ?: '🛠️';
+        $description = trim($input['description'] ?? '');
+        $status = isset($input['status']) ? (int)$input['status'] : 1;
+
+        if ($id <= 0 || $name === '') {
+            Response::error('Valid Category ID and name are required.', null, 422);
+            return;
+        }
+
+        try {
+            $imageUrl = $this->handleCategoryImageUpload();
+            $this->categoryModel->update($id, $name, $icon, $description, $imageUrl, $status);
+            Response::success('Category updated successfully', [
+                'id'          => $id,
+                'name'        => $name,
+                'icon'        => $icon,
+                'image_url'   => $imageUrl,
+                'description' => $description,
+                'status'      => $status,
+            ]);
+        } catch (Throwable $e) {
+            Response::error('Failed to update category: ' . $e->getMessage(), null, 400);
+        }
+    }
+
+    /**
      * Update category image by Admin
      * POST /api?action=admin-update-category-image
      */

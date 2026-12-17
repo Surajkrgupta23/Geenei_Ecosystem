@@ -42,6 +42,10 @@ class AppConfig {
   static String appLogoPath = 'assets/images/app_logo.png';
   static String loginBgPath = 'assets/images/customer_login_bg.webp';
   static String registerBgPath = 'assets/images/register_bg.webp';
+  static String supportHelpline = '1800-202-5555';
+  static String supportEmail = 'support@geenei.in';
+  static String supportWhatsapp = '';
+  static String supportHours = '24x7 ग्राहक सहायता';
   static String termsText =
       '1. Geenei प्लेटफॉर्म पर दी गई सेवाएं सत्यापित सेवा साथियों द्वारा प्रदान की जाती हैं।\n\n'
       '2. बुकिंग कन्फर्म करने के बाद सेवा के समय सही पता और Start OTP साझा करना अनिवार्य है।\n\n'
@@ -74,6 +78,18 @@ class AppConfig {
         }
         if ((d['customer_terms_text'] ?? '').toString().trim().isNotEmpty) {
           termsText = d['customer_terms_text'].toString().trim();
+        }
+        if ((d['customer_support_helpline'] ?? '').toString().trim().isNotEmpty) {
+          supportHelpline = d['customer_support_helpline'].toString().trim();
+        }
+        if ((d['customer_support_email'] ?? '').toString().trim().isNotEmpty) {
+          supportEmail = d['customer_support_email'].toString().trim();
+        }
+        if ((d['customer_support_whatsapp'] ?? '').toString().trim().isNotEmpty) {
+          supportWhatsapp = d['customer_support_whatsapp'].toString().trim();
+        }
+        if ((d['customer_support_hours'] ?? '').toString().trim().isNotEmpty) {
+          supportHours = d['customer_support_hours'].toString().trim();
         }
       }
     } catch (_) {

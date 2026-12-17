@@ -147,6 +147,8 @@ try {
                 'pacs_outer_bg_image'  => 'assets/images/pacs_outer_bg.jpg',
                 'pacs_support_helpline'=> '',
                 'pacs_support_email'   => '',
+                'pacs_support_whatsapp'=> '',
+                'pacs_support_hours'   => '',
             ];
             if ($res) {
                 while ($row = $res->fetch_assoc()) {

@@ -137,6 +137,92 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
+  void _showHelpdeskDialog() {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: const Row(
+          children: [
+            Icon(Icons.headset_mic_rounded, color: AppConfig.primaryColor),
+            SizedBox(width: 8),
+            Text('ग्राहक सहायता केंद्र', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
+          ],
+        ),
+        content: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          decoration: BoxDecoration(
+            color: const Color(0xFFF8FAFC),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: const Color(0xFFE2E8F0)),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (AppConfig.supportHelpline.isNotEmpty)
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Text('टोल-फ्री हेल्पलाइन:', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+                    Text(AppConfig.supportHelpline, style: const TextStyle(color: AppConfig.blueColor, fontWeight: FontWeight.w800)),
+                  ],
+                ),
+              if (AppConfig.supportWhatsapp.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Text('व्हाट्सएप हेल्पलाइन:', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+                    Text(AppConfig.supportWhatsapp, style: const TextStyle(color: Color(0xFF16A34A), fontWeight: FontWeight.w800)),
+                  ],
+                ),
+              ],
+              if (AppConfig.supportEmail.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Text('सपोर्ट ईमेल:', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+                    Flexible(
+                      child: Text(
+                        AppConfig.supportEmail,
+                        textAlign: TextAlign.end,
+                        style: const TextStyle(color: AppConfig.blueColor, fontWeight: FontWeight.w700, fontSize: 12.5),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+              if (AppConfig.supportHours.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Text('सहायता समय:', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+                    Flexible(
+                      child: Text(
+                        AppConfig.supportHours,
+                        textAlign: TextAlign.end,
+                        style: TextStyle(color: Colors.grey.shade700, fontWeight: FontWeight.w700, fontSize: 12.5),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ],
+          ),
+        ),
+        actions: [
+          ElevatedButton(
+            onPressed: () => Navigator.pop(ctx),
+            style: ElevatedButton.styleFrom(backgroundColor: AppConfig.primaryColor, foregroundColor: Colors.white),
+            child: const Text('बंद करें'),
+          ),
+        ],
+      ),
+    );
+  }
+
   void _showTermsDialog() {
     showDialog(
       context: context,
@@ -476,6 +562,42 @@ class _LoginScreenState extends State<LoginScreen> {
                                         style: const TextStyle(color: AppConfig.primaryColor, fontWeight: FontWeight.w800),
                                       ),
                                     ],
+                                  ),
+                                ),
+                              ),
+                              Center(
+                                child: InkWell(
+                                  borderRadius: BorderRadius.circular(24),
+                                  onTap: _showHelpdeskDialog,
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                                    decoration: BoxDecoration(
+                                      color: Colors.white.withValues(alpha: 0.92),
+                                      borderRadius: BorderRadius.circular(24),
+                                      border: Border.all(color: Colors.white, width: 1),
+                                      boxShadow: const [
+                                        BoxShadow(
+                                          color: Color(0x1C000000),
+                                          blurRadius: 6,
+                                          offset: Offset(0, 2),
+                                        ),
+                                      ],
+                                    ),
+                                    child: const Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Icon(Icons.headset_mic_rounded, size: 15, color: AppConfig.primaryColor),
+                                        SizedBox(width: 6),
+                                        Text(
+                                          'समस्या है? संपर्क करें।',
+                                          style: TextStyle(
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w800,
+                                            color: AppConfig.darkColor,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
                                   ),
                                 ),
                               ),

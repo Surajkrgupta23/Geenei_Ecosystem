@@ -44,6 +44,9 @@ class _PacsDashboardScreenState extends State<PacsDashboardScreen> {
   @override
   void initState() {
     super.initState();
+    AppConfig.loadDynamicSettings().then((_) {
+      if (mounted) setState(() {});
+    });
     _loadDashboardData();
     _registerPacsFcmToken();
   }

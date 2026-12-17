@@ -726,7 +726,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                             Icon(Icons.headset_mic_rounded, size: 15, color: Color(0xFFEA580C)),
                                             SizedBox(width: 6),
                                             Text(
-                                              'किसी समस्या है? सहायता केंद्र से संपर्क करें',
+                                              'समस्या है? संपर्क करें।',
                                               style: TextStyle(
                                                 fontSize: 12,
                                                 fontWeight: FontWeight.w900,

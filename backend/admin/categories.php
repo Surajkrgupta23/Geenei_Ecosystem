@@ -20,7 +20,7 @@ require __DIR__ . '/includes/header.php';
                         <table>
                             <thead>
                                 <tr>
-                                    <th>ID</th>
+                                    <th>S.No</th>
                                     <th>Icon</th>
                                     <th>Category Name</th>
                                     <th>Description</th>
@@ -43,28 +43,39 @@ require __DIR__ . '/includes/header.php';
     <div id="category-modal" class="modal-overlay">
         <div class="modal">
             <div class="modal-header">
-                <h3>➕ Add New Service Category</h3>
-                <button class="modal-close" onclick="closeAddCategoryModal()">&times;</button>
+                <h3 id="cat-modal-title">➕ Add New Service Category</h3>
+                <button class="modal-close" onclick="closeCategoryModal()">&times;</button>
             </div>
-            <form onsubmit="submitNewCategory(event)">
+            <form onsubmit="submitCategory(event)">
+                <input type="hidden" id="cat-id">
                 <div class="modal-group">
                     <label for="cat-name">Category Name *</label>
                     <input type="text" id="cat-name" class="modal-input" placeholder="e.g. Pest Control, Car Wash" required>
                 </div>
-                <div class="modal-group">
-                    <label for="cat-icon">Category Icon (Emoji / Symbol) *</label>
-                    <input type="text" id="cat-icon" class="modal-input" placeholder="e.g. 🛠️, ⚡, 🪠, 🚗, 🧹, ✂️, 💧" value="🛠️" required>
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+                    <div class="modal-group">
+                        <label for="cat-icon">Category Icon (Emoji / Symbol) *</label>
+                        <input type="text" id="cat-icon" class="modal-input" placeholder="e.g. 🛠️, ⚡, 🪠, 🚗, 🧹, ✂️, 💧" value="🛠️" required>
+                    </div>
+                    <div class="modal-group" id="cat-status-group" style="display:none;">
+                        <label for="cat-status">Status</label>
+                        <select id="cat-status" class="modal-input">
+                            <option value="1">Active</option>
+                            <option value="0">Inactive</option>
+                        </select>
+                    </div>
                 </div>
                 <div class="modal-group">
                     <label for="cat-image">Category Image (JPG, PNG, WEBP)</label>
-                    <input type="file" id="cat-image" class="modal-input" accept=".jpg,.jpeg,.png,.webp">
+                    <input type="file" id="cat-image" class="modal-input" accept=".jpg,.jpeg,.png,.webp" onchange="previewCategoryImage(this)">
+                    <div id="cat-image-preview" style="margin-top:8px;"></div>
                 </div>
                 <div class="modal-group">
                     <label for="cat-desc">Short Description</label>
                     <textarea id="cat-desc" class="modal-textarea" rows="2" placeholder="Brief details about services under this category"></textarea>
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn-cancel" onclick="closeAddCategoryModal()">Cancel</button>
+                    <button type="button" class="btn-cancel" onclick="closeCategoryModal()">Cancel</button>
                     <button type="submit" class="btn-action-primary" id="btn-save-cat">Save Category</button>
                 </div>
             </form>
@@ -97,7 +108,7 @@ require __DIR__ . '/includes/header.php';
                 return;
             }
 
-            tbody.innerHTML = allCategories.map(cat => {
+            tbody.innerHTML = allCategories.map((cat, index) => {
                 const iconDisplay = cat.icon && !cat.icon.startsWith('fa-') ? cat.icon : '🛠️';
                 const mediaHtml = cat.image_url
                     ? `<img src="../${escapeHtml(cat.image_url)}" alt="${escapeHtml(cat.name)}" style="width:44px;height:44px;object-fit:cover;border-radius:10px;border:1px solid #e2e8f0;">`
@@ -109,15 +120,14 @@ require __DIR__ . '/includes/header.php';
                     : `<span class="badge" style="cursor:pointer;background:#fee2e2;color:#b91c1c;" onclick="toggleCategoryStatus(${cat.id})">Inactive</span>`;
                 return `
                     <tr>
-                        <td><strong>#${cat.id}</strong></td>
+                        <td><strong>${index + 1}</strong></td>
                         <td>${mediaHtml}</td>
                         <td><strong>${escapeHtml(cat.name)}</strong></td>
                         <td style="color: var(--gray-500);">${escapeHtml(cat.description || '-')}</td>
                         <td>${statusBadge}</td>
                         <td>${createdDate}</td>
                         <td style="white-space:nowrap;">
-                            <button class="btn" onclick="editCategoryIcon(${cat.id}, '${escapeHtml(cat.icon || '🛠️')}')" title="Change Icon" style="margin-right:6px;">✏️ Icon</button>
-                            <button class="btn" onclick="triggerCategoryImageUpload(${cat.id})" title="Upload Image" style="margin-right:6px;">🖼️ Image</button>
+                            <button class="btn" onclick="openEditCategoryModal(${cat.id})" title="Edit Category" style="margin-right:6px;">✏️ Edit</button>
                             <button class="btn btn-delete" onclick="deleteCategory(${cat.id}, '${escapeHtml(cat.name)}')">🗑️ Delete</button>
                         </td>
                     </tr>
@@ -126,69 +136,58 @@ require __DIR__ . '/includes/header.php';
         }
 
         function openAddCategoryModal() {
-            document.getElementById('category-modal').style.display = 'flex';
+            document.getElementById('cat-modal-title').innerText = '➕ Add New Service Category';
+            document.getElementById('cat-id').value = '';
             document.getElementById('cat-name').value = '';
+            document.getElementById('cat-icon').value = '🛠️';
             document.getElementById('cat-desc').value = '';
+            document.getElementById('cat-status').value = '1';
+            document.getElementById('cat-status-group').style.display = 'none';
+            document.getElementById('cat-image-preview').innerHTML = '';
             const imgEl = document.getElementById('cat-image');
             if (imgEl) imgEl.value = '';
+            document.getElementById('category-modal').style.display = 'flex';
             document.getElementById('cat-name').focus();
         }
 
-        function closeAddCategoryModal() {
+        function openEditCategoryModal(catId) {
+            const cat = allCategories.find(c => Number(c.id) === Number(catId));
+            if (!cat) return;
+            document.getElementById('cat-modal-title').innerText = '✏️ Edit Service Category';
+            document.getElementById('cat-id').value = cat.id;
+            document.getElementById('cat-name').value = cat.name || '';
+            document.getElementById('cat-icon').value = cat.icon || '🛠️';
+            document.getElementById('cat-desc').value = cat.description || '';
+            document.getElementById('cat-status').value = Number(cat.status) === 1 ? '1' : '0';
+            document.getElementById('cat-status-group').style.display = 'block';
+            const imgEl = document.getElementById('cat-image');
+            if (imgEl) imgEl.value = '';
+            document.getElementById('cat-image-preview').innerHTML = cat.image_url
+                ? `<img src="../${escapeHtml(cat.image_url)}" style="width:96px;height:72px;object-fit:cover;border-radius:8px;border:1px solid #e2e8f0;">`
+                : '';
+            document.getElementById('category-modal').style.display = 'flex';
+            document.getElementById('cat-name').focus();
+        }
+
+        function closeCategoryModal() {
             document.getElementById('category-modal').style.display = 'none';
         }
 
-        async function editCategoryIcon(catId, currentIcon) {
-            const nextIcon = prompt('Enter Emoji or FontAwesome icon (e.g. ⚡, 🪠, fa-solid fa-bolt):', currentIcon);
-            if (!nextIcon || !nextIcon.trim()) return;
-            try {
-                const res = await fetch(`${API_URL}?action=admin-update-category-icon`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ id: catId, icon: nextIcon.trim() })
-                });
-                const data = await res.json();
-                if (data.success) {
-                    showToast('Category icon updated! ✨');
-                    loadCategories();
-                } else {
-                    alert('Error: ' + data.message);
-                }
-            } catch (err) {
-                alert('Failed to update icon.');
+        function previewCategoryImage(input) {
+            const box = document.getElementById('cat-image-preview');
+            if (input.files && input.files[0]) {
+                const url = URL.createObjectURL(input.files[0]);
+                box.innerHTML = `<img src="${url}" style="width:96px;height:72px;object-fit:cover;border-radius:8px;border:1px solid #e2e8f0;">`;
             }
         }
 
-        function triggerCategoryImageUpload(catId) {
-            const input = document.createElement('input');
-            input.type = 'file';
-            input.accept = '.jpg,.jpeg,.png,.webp';
-            input.onchange = async () => {
-                if (!input.files || !input.files[0]) return;
-                const fd = new FormData();
-                fd.append('id', catId);
-                fd.append('image', input.files[0]);
-                try {
-                    const res = await fetch(`${API_URL}?action=admin-update-category-image`, { method: 'POST', body: fd });
-                    const data = await res.json();
-                    if (data.success) {
-                        showToast('Category image updated! 🖼️');
-                        loadCategories();
-                    } else {
-                        alert('Error: ' + data.message);
-                    }
-                } catch (err) {
-                    alert('Failed to upload image.');
-                }
-            };
-            input.click();
-        }
-
-        async function submitNewCategory(e) {
+        async function submitCategory(e) {
             e.preventDefault();
+            const id = document.getElementById('cat-id').value.trim();
             const name = document.getElementById('cat-name').value.trim();
             const icon = document.getElementById('cat-icon').value.trim() || '🛠️';
             const desc = document.getElementById('cat-desc').value.trim();
+            const status = document.getElementById('cat-status').value;
             const imgFile = document.getElementById('cat-image').files[0];
 
             if (!name) {
@@ -201,21 +200,25 @@ require __DIR__ . '/includes/header.php';
             btn.innerText = 'Saving...';
 
             const fd = new FormData();
+            if (id) fd.append('id', id);
             fd.append('name', name);
             fd.append('icon', icon);
             fd.append('description', desc);
+            if (id) fd.append('status', status);
             if (imgFile) fd.append('image', imgFile);
 
+            const action = id ? 'admin-update-category' : 'admin-add-category';
+
             try {
-                const res = await fetch(`${API_URL}?action=admin-add-category`, {
+                const res = await fetch(`${API_URL}?action=${action}`, {
                     method: 'POST',
                     body: fd
                 });
 
                 const data = await res.json();
                 if (data.success) {
-                    showToast(`Category "${name}" added successfully! 🎉`);
-                    closeAddCategoryModal();
+                    showToast(id ? `Category "${name}" updated! ✨` : `Category "${name}" added successfully! 🎉`);
+                    closeCategoryModal();
                     loadCategories();
                 } else {
                     alert('Error: ' + data.message);

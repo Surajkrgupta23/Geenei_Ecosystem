@@ -43,8 +43,11 @@ class AppConfig {
   static String loginBgUrl = '${uploadsBaseUrl}assets/images/pacs_login_bg.jpg';
   static String outerBgUrl = '${uploadsBaseUrl}assets/images/pacs_outer_bg.jpg';
   static String appLogoUrl = '${uploadsBaseUrl}assets/images/pacs_app_logo.png';
-  static String supportHelpline = '';
-  static String supportEmail = '';
+  static String supportHelpline = '1800-180-2026';
+  static String supportEmail = 'support@geenei.in';
+  static String supportWhatsapp = '';
+  static String supportHours = '24x7 पैक्स सहायता';
+  static final ValueNotifier<int> settingsVersion = ValueNotifier<int>(0);
 
   static String get baseUrl => isLocal ? localApiUrl : liveApiUrl;
 
@@ -86,6 +89,13 @@ class AppConfig {
         if ((d['pacs_support_email'] ?? '').toString().trim().isNotEmpty) {
           supportEmail = d['pacs_support_email'].toString().trim();
         }
+        if ((d['pacs_support_whatsapp'] ?? '').toString().trim().isNotEmpty) {
+          supportWhatsapp = d['pacs_support_whatsapp'].toString().trim();
+        }
+        if ((d['pacs_support_hours'] ?? '').toString().trim().isNotEmpty) {
+          supportHours = d['pacs_support_hours'].toString().trim();
+        }
+        settingsVersion.value++;
       }
     } catch (_) {
       // Keep local defaults on network error

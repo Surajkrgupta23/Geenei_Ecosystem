@@ -47,6 +47,22 @@ class Category {
     }
 
     /**
+     * Update full category details
+     */
+    public function update(int $id, string $name, string $icon = '🛠️', ?string $description = null, ?string $imageUrl = null, int $status = 1): bool {
+        if ($imageUrl !== null && $imageUrl !== '') {
+            $stmt = $this->db->prepare("UPDATE categories SET name = ?, icon = ?, image_url = ?, description = ?, status = ? WHERE id = ?");
+            $stmt->bind_param("ssssii", $name, $icon, $imageUrl, $description, $status, $id);
+        } else {
+            $stmt = $this->db->prepare("UPDATE categories SET name = ?, icon = ?, description = ?, status = ? WHERE id = ?");
+            $stmt->bind_param("sssii", $name, $icon, $description, $status, $id);
+        }
+        $success = $stmt->execute();
+        $stmt->close();
+        return $success;
+    }
+
+    /**
      * Update category image
      */
     public function updateImage(int $id, string $imageUrl): bool {

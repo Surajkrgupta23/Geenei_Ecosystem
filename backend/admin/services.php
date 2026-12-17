@@ -25,6 +25,7 @@ require __DIR__ . '/includes/header.php';
             <table>
                 <thead>
                     <tr>
+                        <th>S.No</th>
                         <th>Image</th>
                         <th>Service Name</th>
                         <th>Category</th>
@@ -37,7 +38,7 @@ require __DIR__ . '/includes/header.php';
                 </thead>
                 <tbody id="services-table-body">
                     <tr>
-                        <td colspan="8" class="empty-state">Loading services...</td>
+                        <td colspan="9" class="empty-state">Loading services...</td>
                     </tr>
                 </tbody>
             </table>
@@ -220,10 +221,10 @@ require __DIR__ . '/includes/header.php';
     function renderServicesTable() {
         const tbody = document.getElementById('services-table-body');
         if (!allServices.length) {
-            tbody.innerHTML = '<tr><td colspan="8" class="empty-state">No services found. Click "Add New Service" to create one.</td></tr>';
+            tbody.innerHTML = '<tr><td colspan="9" class="empty-state">No services found. Click "Add New Service" to create one.</td></tr>';
             return;
         }
-        tbody.innerHTML = allServices.map(s => {
+        tbody.innerHTML = allServices.map((s, index) => {
             const imgHtml = s.image_url
                 ? `<img src="../${s.image_url}" alt="${s.name}" style="width:44px;height:44px;object-fit:cover;border-radius:8px;border:1px solid #e2e8f0;">`
                 : `<div style="width:44px;height:44px;border-radius:8px;background:#f1f5f9;display:flex;align-items:center;justify-content:center;font-size:18px;">🛠️</div>`;
@@ -233,6 +234,7 @@ require __DIR__ . '/includes/header.php';
 
             return `
                 <tr>
+                    <td><strong>${index + 1}</strong></td>
                     <td>${imgHtml}</td>
                     <td><strong>${s.name}</strong><br><small style="color:#64748b;">${s.duration_minutes ? s.duration_minutes + ' mins' : ''}</small></td>
                     <td>${formatCategoryIcon(s.category_icon)} ${s.category_name}</td>
@@ -263,12 +265,20 @@ require __DIR__ . '/includes/header.php';
     }
 
     function closeServiceModal() {
+        const imgInput = document.getElementById('srv-image');
+        if (imgInput) imgInput.value = '';
+        const extraPicker = document.getElementById('srv-extra-picker');
+        if (extraPicker) extraPicker.value = '';
         document.getElementById('service-modal').classList.remove('active');
     }
 
     function editService(id) {
         const s = allServices.find(x => Number(x.id) === Number(id));
         if (!s) return;
+        const imgInput = document.getElementById('srv-image');
+        if (imgInput) imgInput.value = '';
+        const extraPicker = document.getElementById('srv-extra-picker');
+        if (extraPicker) extraPicker.value = '';
         document.getElementById('srv-id').value = s.id;
         document.getElementById('srv-category').value = s.category_id;
         document.getElementById('srv-name').value = s.name;

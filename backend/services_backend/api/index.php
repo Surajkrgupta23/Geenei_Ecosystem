@@ -146,6 +146,8 @@ switch ($action) {
             'customer_register_bg_image' => 'assets/images/register_bg.webp',
             'customer_support_helpline'  => '',
             'customer_support_email'     => '',
+            'customer_support_whatsapp'  => '',
+            'customer_support_hours'     => '',
             'customer_terms_text'        => "1. Geenei प्लेटफॉर्म पर दी गई सेवाएं सत्यापित सेवा साथियों द्वारा प्रदान की जाती हैं।\n\n2. बुकिंग कन्फर्म करने के बाद सेवा के समय सही पता और Start OTP साझा करना अनिवार्य है।\n\n3. सेवा शुल्क और GST बुकिंग के समय दिखाए गए रेट कार्ड के अनुसार लागू होंगे।\n\n4. आपका मोबाइल नंबर और लोकेशन केवल सेवा प्रदाता को असाइन करने व लाइव ट्रैकिंग के लिए उपयोग की जाएगी।",
         ];
         if ($res) {

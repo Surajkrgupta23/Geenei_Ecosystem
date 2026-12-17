@@ -30,7 +30,7 @@ class Service {
             return $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
         }
 
-        $sql .= " ORDER BY s.display_order ASC, s.id DESC";
+        $sql .= " ORDER BY c.name ASC, s.display_order ASC, s.id DESC";
         $res = $this->db->query($sql);
         return $res ? $res->fetch_all(MYSQLI_ASSOC) : [];
     }

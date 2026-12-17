@@ -165,14 +165,25 @@ require __DIR__ . '/includes/header.php';
                             </div>
                         </div>
 
-                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 18px;">
-                            <div class="form-group">
-                                <label style="display: block; font-weight: 700; font-size: 13px; margin-bottom: 8px; color: #334155;">📞 Customer Support Helpline</label>
-                                <input type="text" id="cust-support-helpline" class="modal-input" style="width: 100%; border: 1.5px solid #CBD5E1; border-radius: 10px; padding: 10px 14px; font-size: 14px;" placeholder="1800-202-5555">
-                            </div>
-                            <div class="form-group">
-                                <label style="display: block; font-weight: 700; font-size: 13px; margin-bottom: 8px; color: #334155;">✉️ Customer Support Email</label>
-                                <input type="email" id="cust-support-email" class="modal-input" style="width: 100%; border: 1.5px solid #CBD5E1; border-radius: 10px; padding: 10px 14px; font-size: 14px;" placeholder="support@geenei.in">
+                        <div style="background: #F8FAFC; border: 1.5px solid #E2E8F0; border-radius: 14px; padding: 16px; margin-bottom: 18px;">
+                            <div style="font-weight: 800; font-size: 14px; color: #0F172A; margin-bottom: 14px;">🎧 Customer Support &amp; Helpline Settings</div>
+                            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px;">
+                                <div class="form-group">
+                                    <label style="display: block; font-weight: 700; font-size: 13px; margin-bottom: 8px; color: #334155;">📞 Toll-Free / Helpline Number</label>
+                                    <input type="text" id="cust-support-helpline" class="modal-input" style="width: 100%; border: 1.5px solid #CBD5E1; border-radius: 10px; padding: 10px 14px; font-size: 14px;" placeholder="1800-202-5555">
+                                </div>
+                                <div class="form-group">
+                                    <label style="display: block; font-weight: 700; font-size: 13px; margin-bottom: 8px; color: #334155;">✉️ Support Email Address</label>
+                                    <input type="email" id="cust-support-email" class="modal-input" style="width: 100%; border: 1.5px solid #CBD5E1; border-radius: 10px; padding: 10px 14px; font-size: 14px;" placeholder="support@geenei.in">
+                                </div>
+                                <div class="form-group">
+                                    <label style="display: block; font-weight: 700; font-size: 13px; margin-bottom: 8px; color: #334155;">💬 WhatsApp Helpline Number</label>
+                                    <input type="text" id="cust-support-whatsapp" class="modal-input" style="width: 100%; border: 1.5px solid #CBD5E1; border-radius: 10px; padding: 10px 14px; font-size: 14px;" placeholder="+919876543210">
+                                </div>
+                                <div class="form-group">
+                                    <label style="display: block; font-weight: 700; font-size: 13px; margin-bottom: 8px; color: #334155;">⏰ Support Working Hours</label>
+                                    <input type="text" id="cust-support-hours" class="modal-input" style="width: 100%; border: 1.5px solid #CBD5E1; border-radius: 10px; padding: 10px 14px; font-size: 14px;" placeholder="24x7 ग्राहक सहायता">
+                                </div>
                             </div>
                         </div>
 
@@ -256,14 +267,25 @@ require __DIR__ . '/includes/header.php';
                             </div>
                         </div>
 
-                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 22px;">
-                            <div class="form-group">
-                                <label style="display: block; font-weight: 700; font-size: 13px; margin-bottom: 8px; color: #334155;">📞 PACS Support Helpline</label>
-                                <input type="text" id="pacs-support-helpline" class="modal-input" style="width: 100%; border: 1.5px solid #CBD5E1; border-radius: 10px; padding: 10px 14px; font-size: 14px;" placeholder="1800-202-5555">
-                            </div>
-                            <div class="form-group">
-                                <label style="display: block; font-weight: 700; font-size: 13px; margin-bottom: 8px; color: #334155;">✉️ PACS Support Email</label>
-                                <input type="email" id="pacs-support-email" class="modal-input" style="width: 100%; border: 1.5px solid #CBD5E1; border-radius: 10px; padding: 10px 14px; font-size: 14px;" placeholder="support@geenei.in">
+                        <div style="background: #F8FAFC; border: 1.5px solid #E2E8F0; border-radius: 14px; padding: 16px; margin-bottom: 22px;">
+                            <div style="font-weight: 800; font-size: 14px; color: #0F172A; margin-bottom: 14px;">🎧 PACS Support &amp; Helpline Settings</div>
+                            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px;">
+                                <div class="form-group">
+                                    <label style="display: block; font-weight: 700; font-size: 13px; margin-bottom: 8px; color: #334155;">📞 Toll-Free / Helpline Number</label>
+                                    <input type="text" id="pacs-support-helpline" class="modal-input" style="width: 100%; border: 1.5px solid #CBD5E1; border-radius: 10px; padding: 10px 14px; font-size: 14px;" placeholder="1800-202-5555">
+                                </div>
+                                <div class="form-group">
+                                    <label style="display: block; font-weight: 700; font-size: 13px; margin-bottom: 8px; color: #334155;">✉️ Support Email Address</label>
+                                    <input type="email" id="pacs-support-email" class="modal-input" style="width: 100%; border: 1.5px solid #CBD5E1; border-radius: 10px; padding: 10px 14px; font-size: 14px;" placeholder="support@geenei.in">
+                                </div>
+                                <div class="form-group">
+                                    <label style="display: block; font-weight: 700; font-size: 13px; margin-bottom: 8px; color: #334155;">💬 WhatsApp Helpline Number</label>
+                                    <input type="text" id="pacs-support-whatsapp" class="modal-input" style="width: 100%; border: 1.5px solid #CBD5E1; border-radius: 10px; padding: 10px 14px; font-size: 14px;" placeholder="+919876543210">
+                                </div>
+                                <div class="form-group">
+                                    <label style="display: block; font-weight: 700; font-size: 13px; margin-bottom: 8px; color: #334155;">⏰ Support Working Hours</label>
+                                    <input type="text" id="pacs-support-hours" class="modal-input" style="width: 100%; border: 1.5px solid #CBD5E1; border-radius: 10px; padding: 10px 14px; font-size: 14px;" placeholder="24x7 पैक्स सहायता">
+                                </div>
                             </div>
                         </div>
 
@@ -391,6 +413,8 @@ require __DIR__ . '/includes/header.php';
                     document.getElementById('cust-app-tagline').value = d.customer_app_tagline || 'आपका विश्वसनीय सेवा साथी • Manpower Service Platform';
                     document.getElementById('cust-support-helpline').value = d.customer_support_helpline || '';
                     document.getElementById('cust-support-email').value = d.customer_support_email || '';
+                    document.getElementById('cust-support-whatsapp').value = d.customer_support_whatsapp || '';
+                    document.getElementById('cust-support-hours').value = d.customer_support_hours || '';
                     document.getElementById('cust-terms-text').value = d.customer_terms_text || '';
 
                     const custLogo = (d.customer_app_logo || 'assets/images/app_logo.png').replace(/^https?:\/\/[^/]+\/cp_backend\/provider_backend\//, '');
@@ -488,6 +512,8 @@ require __DIR__ . '/includes/header.php';
                 formData.append('customer_app_tagline', document.getElementById('cust-app-tagline').value.trim());
                 formData.append('customer_support_helpline', document.getElementById('cust-support-helpline').value.trim());
                 formData.append('customer_support_email', document.getElementById('cust-support-email').value.trim());
+                formData.append('customer_support_whatsapp', document.getElementById('cust-support-whatsapp').value.trim());
+                formData.append('customer_support_hours', document.getElementById('cust-support-hours').value.trim());
                 formData.append('customer_terms_text', document.getElementById('cust-terms-text').value.trim());
 
                 const cLogo = document.getElementById('cust-logo-url').value.trim();
@@ -533,6 +559,8 @@ require __DIR__ . '/includes/header.php';
                     document.getElementById('pacs-app-tagline').value = d.pacs_app_tagline || 'प्राथमिक कृषि ऋण सहकारी समिति';
                     document.getElementById('pacs-support-helpline').value = d.pacs_support_helpline || '';
                     document.getElementById('pacs-support-email').value = d.pacs_support_email || '';
+                    document.getElementById('pacs-support-whatsapp').value = d.pacs_support_whatsapp || '';
+                    document.getElementById('pacs-support-hours').value = d.pacs_support_hours || '';
 
                     const pLogo = d.pacs_app_logo || 'assets/images/pacs_app_logo.png';
                     const pBg = d.pacs_login_bg_image || 'assets/images/pacs_login_bg.jpg';
@@ -562,6 +590,8 @@ require __DIR__ . '/includes/header.php';
                 formData.append('pacs_app_tagline', document.getElementById('pacs-app-tagline').value.trim());
                 formData.append('pacs_support_helpline', document.getElementById('pacs-support-helpline').value.trim());
                 formData.append('pacs_support_email', document.getElementById('pacs-support-email').value.trim());
+                formData.append('pacs_support_whatsapp', document.getElementById('pacs-support-whatsapp').value.trim());
+                formData.append('pacs_support_hours', document.getElementById('pacs-support-hours').value.trim());
 
                 const pLogo = document.getElementById('pacs-logo-url').value.trim();
                 const pBg = document.getElementById('pacs-login-bg-url').value.trim();

@@ -840,14 +840,20 @@ class _AnimatedGennieEmblem extends StatelessWidget {
                     ],
                   ),
                   child: ClipOval(
-                    child: AppConfig.appLogoUrl.isNotEmpty
-                        ? Image.network(
-                            AppConfig.appLogoUrl,
-                            fit: BoxFit.contain,
-                            gaplessPlayback: true,
-                            errorBuilder: (_, __, ___) => const SizedBox.shrink(),
-                          )
-                        : const SizedBox.shrink(),
+                    child: ValueListenableBuilder<int>(
+                      valueListenable: AppConfig.settingsVersion,
+                      builder: (context, _, __) {
+                        final logoUrl = AppConfig.appLogoUrl;
+                        if (logoUrl.isEmpty) return const SizedBox.shrink();
+                        return Image.network(
+                          logoUrl,
+                          key: ValueKey(logoUrl),
+                          fit: BoxFit.contain,
+                          gaplessPlayback: true,
+                          errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                        );
+                      },
+                    ),
                   ),
                 ),
               ),

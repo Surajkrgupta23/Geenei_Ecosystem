@@ -308,11 +308,64 @@ class _PacsLoginScreenState extends State<PacsLoginScreen> {
                 borderRadius: BorderRadius.circular(14),
                 border: Border.all(color: const Color(0xFFE2E8F0)),
               ),
-              child: const Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text('टोल-फ्री हेल्पलाइन:', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
-                  Text('1800-180-2026', style: TextStyle(color: AppColors.brandBlueMid, fontWeight: FontWeight.w800)),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Text('टोल-फ्री हेल्पलाइन:', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+                      Text(
+                        AppConfig.supportHelpline.isNotEmpty ? AppConfig.supportHelpline : '1800-180-2026',
+                        style: const TextStyle(color: AppColors.brandBlueMid, fontWeight: FontWeight.w800),
+                      ),
+                    ],
+                  ),
+                  if (AppConfig.supportWhatsapp.isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Text('व्हाट्सएप हेल्पलाइन:', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+                        Text(
+                          AppConfig.supportWhatsapp,
+                          style: const TextStyle(color: Color(0xFF16A34A), fontWeight: FontWeight.w800),
+                        ),
+                      ],
+                    ),
+                  ],
+                  if (AppConfig.supportEmail.isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Text('सपोर्ट ईमेल:', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+                        Flexible(
+                          child: Text(
+                            AppConfig.supportEmail,
+                            textAlign: TextAlign.end,
+                            style: const TextStyle(color: AppColors.brandBlueMid, fontWeight: FontWeight.w700, fontSize: 12.5),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                  if (AppConfig.supportHours.isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Text('सहायता समय:', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+                        Flexible(
+                          child: Text(
+                            AppConfig.supportHours,
+                            textAlign: TextAlign.end,
+                            style: const TextStyle(color: AppColors.textMuted, fontWeight: FontWeight.w700, fontSize: 12.5),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -670,26 +723,42 @@ class _PacsLoginScreenState extends State<PacsLoginScreen> {
                               ),
                               const SizedBox(height: 16),
 
-                              // 8. White Helpdesk Link
-                              InkWell(
-                                onTap: _showHelpdeskDialog,
-                                child: const Row(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    Icon(Icons.headset_mic_rounded, size: 16, color: Colors.white),
-                                    SizedBox(width: 6),
-                                    Text(
-                                      'किसी समस्या है? सहायता केंद्र से संपर्क करें',
-                                      style: TextStyle(
-                                        fontSize: 12.5,
-                                        fontWeight: FontWeight.w800,
-                                        color: Colors.white,
-                                        shadows: [
-                                          Shadow(color: Colors.black45, offset: Offset(0, 1), blurRadius: 3),
-                                        ],
-                                      ),
+                              // 8. High-contrast Helpdesk Pill Link
+                              Center(
+                                child: InkWell(
+                                  borderRadius: BorderRadius.circular(24),
+                                  onTap: _showHelpdeskDialog,
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+                                    decoration: BoxDecoration(
+                                      color: Colors.white.withValues(alpha: 0.92),
+                                      borderRadius: BorderRadius.circular(24),
+                                      border: Border.all(color: Colors.white, width: 1),
+                                      boxShadow: const [
+                                        BoxShadow(
+                                          color: Color(0x22000000),
+                                          blurRadius: 8,
+                                          offset: Offset(0, 2),
+                                        ),
+                                      ],
                                     ),
-                                  ],
+                                    child: const Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      mainAxisAlignment: MainAxisAlignment.center,
+                                      children: [
+                                        Icon(Icons.headset_mic_rounded, size: 15, color: Color(0xFFEA580C)),
+                                        SizedBox(width: 6),
+                                        Text(
+                                          'समस्या है? संपर्क करें।',
+                                          style: TextStyle(
+                                            fontSize: 12.5,
+                                            fontWeight: FontWeight.w800,
+                                            color: Color(0xFF0F172A),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
                                 ),
                               ),
                               const SizedBox(height: 20),
